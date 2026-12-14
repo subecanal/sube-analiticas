@@ -11,7 +11,7 @@ window.Procesar = (() => {
   }
 
   // Parser de CSV con comillas (los títulos y las fechas traen comas adentro).
-  function parseCSV(texto) {
+  function parseCSV(texto, sep = ',') {
     if (texto == null) return null;
     texto = String(texto).replace(/^﻿/, '');
     const filas = [];
@@ -23,7 +23,7 @@ window.Procesar = (() => {
           if (texto[i + 1] === '"') { campo += '"'; i++; } else comillas = false;
         } else campo += c;
       } else if (c === '"') comillas = true;
-      else if (c === ',') { fila.push(campo); campo = ''; }
+      else if (c === sep) { fila.push(campo); campo = ''; }
       else if (c === '\n' || c === '\r') {
         if (c === '\r' && texto[i + 1] === '\n') i++;
         fila.push(campo); campo = '';
@@ -142,7 +142,7 @@ window.Procesar = (() => {
     if (!anios.length) throw new Error('La tabla del canal no tiene videos con fecha de publicación reconocible.');
     return {
       contenidos, canal, diario, fuentes,
-      meta: {anios, tope, exportDesde: fechas[0] || null, exportHasta: fechas[fechas.length - 1] || null, faltan, cargado: new Date().toISOString()},
+      meta: {anios, tope, notas: archivos.notas || [], exportDesde: fechas[0] || null, exportHasta: fechas[fechas.length - 1] || null, faltan, cargado: new Date().toISOString()},
     };
   }
 
@@ -160,20 +160,79 @@ window.Procesar = (() => {
     };
   }
 
+  // Qué tabla es, según sus columnas (el nombre del archivo puede ser cualquiera)
+  function tipoDe(filas) {
+    const col = new Set(Object.keys((filas && filas[0]) || {}));
+    if (col.has('Fuente de tráfico') && !col.has('Fecha')) return ['fuente de trafico', 'Datos de la tabla'];
+    if (col.has('Contenido') && col.has('Tiempo de publicación del video') && !col.has('Fecha')) return ['contenido', 'Datos de la tabla'];
+    if (col.has('Fecha') && col.has('Vistas interesadas') && !col.has('Contenido') && !col.has('Fuente de tráfico')) return ['contenido', 'Totales'];
+    return null;
+  }
+
+  // De qué playlist es, buscando el nombre en el archivo, la carpeta o el ZIP (de adentro hacia afuera)
+  function playlistDe(ruta) {
+    const C = window.CONFIG;
+    const limpio = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const sinNumero = (t) => limpio(t).replace(/^\d+ /, '');
+    for (const parte of ruta.split(/[\\/]/).reverse().map(limpio)) {
+      const p = C.programas.find((q) => parte.includes(sinNumero(q.archivo)) || parte.includes(limpio(q.nombre)));
+      if (p) return p.archivo;
+      if (parte.includes(sinNumero(C.archivoCanal))) return C.archivoCanal;
+    }
+    return null;
+  }
+
   // Lee lo que eligió la persona: CSV sueltos y/o ZIP (con o sin carpetas adentro).
   async function leerArchivos(lista) {
-    const mapa = new Map();
+    const leidos = [];
     for (const f of lista) {
       if (/\.zip$/i.test(f.name)) {
         if (!window.JSZip) throw new Error('No se pudo cargar el lector de ZIP. Revisá la conexión o subí los CSV sueltos.');
         const zip = await window.JSZip.loadAsync(f);
         for (const entrada of Object.values(zip.files)) {
-          if (!entrada.dir && /\.csv$/i.test(entrada.name) && !/__MACOSX/.test(entrada.name)) mapa.set(norm(entrada.name), await entrada.async('string'));
+          if (!entrada.dir && /\.csv$/i.test(entrada.name) && !/__MACOSX/.test(entrada.name)) leidos.push({ruta: f.name + '/' + entrada.name, texto: await entrada.async('string')});
         }
       } else if (/\.csv$/i.test(f.name)) {
-        mapa.set(norm(f.name), await f.text());
+        leidos.push({ruta: f.webkitRelativePath || f.name, texto: await f.text()});
       }
     }
+    return clasificar(leidos);
+  }
+
+  function clasificar(leidos) {
+    const C = window.CONFIG;
+    const mapa = new Map();
+    const filasDe = new Map();
+    const sinPlaylist = [];
+    const noSirven = [];
+    const guardar = (base, tipo, a) => {
+      const clave = norm(`${base} - ${tipo[0]} - ${tipo[1]}.csv`);
+      if ((filasDe.get(clave) || 0) >= a.filas) return; // si hay dos, queda la más completa
+      filasDe.set(clave, a.filas);
+      mapa.set(clave, a.texto);
+    };
+    for (const a of leidos) {
+      const filas = parseCSV(a.texto);
+      let tipo = tipoDe(filas);
+      if (tipo && tipo[1] === 'Totales' && /fuente|trafico/.test(norm(a.ruta.replace(/[\\/]/g, ' ')))) tipo = ['fuente de trafico', 'Totales'];
+      if (!tipo) { noSirven.push({...a, columnas: Object.keys((filas && filas[0]) || {})}); continue; }
+      a.filas = filas.length;
+      const base = playlistDe(a.ruta);
+      if (base) guardar(base, tipo, a); else sinPlaylist.push({...a, tipo});
+    }
+    // Lo que no nombra ningún programa se toma como del canal completo, si no vino uno con ese nombre
+    const notas = [];
+    sinPlaylist.sort((x, y) => y.filas - x.filas);
+    for (const a of sinPlaylist) {
+      const clave = norm(`${C.archivoCanal} - ${a.tipo[0]} - ${a.tipo[1]}.csv`);
+      if (mapa.has(clave)) notas.push(`No usé «${a.ruta}»: no sé de qué programa es.`);
+      else {
+        guardar(C.archivoCanal, a.tipo, a);
+        notas.push(`Tomé «${a.ruta}» como dato de todo el canal.`);
+      }
+    }
+    mapa.notas = notas;
+    mapa.extras = leidos.map(({ruta, texto}) => ({ruta, texto}));
     return mapa;
   }
 
@@ -201,5 +260,5 @@ window.Procesar = (() => {
     return mapa;
   }
 
-  return {procesar, delAnio, leerArchivos, leerCarpeta, parseCSV, norm, fecha};
+  return {procesar, delAnio, clasificar, playlistDe, leerArchivos, leerCarpeta, parseCSV, norm, fecha};
 })();

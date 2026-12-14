@@ -1,5 +1,7 @@
 # Informes de YouTube · SUBE Canal
 
+Se suben los CSV (o ZIP) de YouTube Studio y se arma **un informe por cada tipo de dato y programa**, con el período que traigan los archivos (un día, una semana, un año). El nombre del archivo tiene que decir el programa o "completo". El comparativo anual de programas aparece solo si se cargan la tabla del canal y la de al menos un programa.
+
 Sitio web estático que arma los informes de YouTube a partir de las exportaciones CSV de YouTube Studio:
 
 - **Informe general**: foto del año, evolución, Shorts vs. largos, fuentes de tráfico, comparativo de programas y lo más visto.
@@ -70,6 +72,8 @@ js/motor.js         motor de datos y utilidades de formato
 js/calculos.js      métricas: totales, promedios, niveles, rasgos de títulos
 js/graficos.js      gráficos y tablas (d3)
 js/plantillas.js    textos y estructura de cada informe
+js/tablas.js        vista de cualquier CSV cargado
+js/informes.js      informe de contenido y de fuentes de tráfico
 js/app.js           carga de archivos y navegación
 datos/              (opcional) CSV para carga automática
 ```
