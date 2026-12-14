@@ -4,6 +4,8 @@ const LVL = {alto: 'var(--color-ok)', medio: 'var(--color-warn)', bajo: 'var(--c
 const LVL_TXT = {alto: 'Alto', medio: 'Medio', bajo: 'Bajo'};
 
 
+const scLvl = (lv) => (lv ? ' lvl-' + lv : '');
+
 function spWhere(rows, where) {
   const conds = where.split('&').map((c) => c.split('=').map(decodeURIComponent));
   return rows.find((r) => conds.every(([k, v]) => String(r[k]) === v));
@@ -275,15 +277,15 @@ dash.draw('prog_table', (el) => {
     SC.cell(tr, r.programa, 'sc-strong');
     SC.cell(tr, SC.fmt('int', r.episodios), 'num');
     SC.cell(tr, SC.fmt('int', r.vistas_interesadas), 'num');
-    SC.cell(tr, SC.fmt('d1', r.vi_prom), 'num');
-    SC.cell(tr, SC.fmt('d1', r.vi_mediana), 'num');
-    SC.cell(tr, SC.fmt('d1', r.horas_prom), 'num');
-    SC.cell(tr, SC.mmss(r.vista_media_seg), 'num');
-    SC.cell(tr, SC.fmt('pct', r.pct_reproducido), 'num');
+    SC.cell(tr, SC.fmt('d1', r.vi_prom), 'num' + scLvl(r.nivel_vi_prom));
+    SC.cell(tr, SC.fmt('d1', r.vi_mediana), 'num' + scLvl(r.nivel_vi_mediana));
+    SC.cell(tr, SC.fmt('d1', r.horas_prom), 'num' + scLvl(r.nivel_horas_prom));
+    SC.cell(tr, SC.mmss(r.vista_media_seg), 'num' + scLvl(r.nivel_vista_media_seg));
+    SC.cell(tr, SC.fmt('pct', r.pct_reproducido), 'num' + scLvl(r.nivel_pct_reproducido));
     SC.cell(tr, SC.fmt('signed', r.subs_netos), 'num');
-    SC.cell(tr, SC.fmt('d2', r.subs_100), 'num');
+    SC.cell(tr, SC.fmt('d2', r.subs_100), 'num' + scLvl(r.nivel_subs_100));
     SC.cell(tr, SC.fmt('int', r.impresiones), 'num');
-    SC.cell(tr, SC.fmt('pct2', r.ctr), 'num');
+    SC.cell(tr, SC.fmt('pct2', r.ctr), 'num' + scLvl(r.nivel_ctr));
     return tr;
   }));
 });
@@ -312,7 +314,7 @@ dash.draw('ep_bars', (el) => {
   const mean = d3.mean(rows, (r) => r.vistas_interesadas);
   const g = svg.append('g').selectAll('g').data(rows).join('g');
   g.append('rect').attr('x', (r) => x(r.id)).attr('width', x.bandwidth()).attr('y', (r) => y(r.vistas_interesadas))
-    .attr('height', (r) => y(0) - y(r.vistas_interesadas)).attr('rx', 2).style('fill', dash.colors[0]);
+    .attr('height', (r) => y(0) - y(r.vistas_interesadas)).attr('rx', 2).style('fill', (r) => LVL[r.nivel_vistas_interesadas] || dash.colors[0]);
   if (x.bandwidth() > 26) {
     g.append('text').attr('class', 'sc-bar-val').attr('text-anchor', 'middle').attr('x', (r) => x(r.id) + x.bandwidth() / 2)
       .attr('y', (r) => y(r.vistas_interesadas) - 5).text((r) => SC.fmt('int', r.vistas_interesadas));
@@ -348,14 +350,14 @@ dash.draw('sel_table', (el) => {
   if (!rows) return;
   el.replaceChildren(...rows.slice().sort((a, b) => b.vistas_interesadas - a.vistas_interesadas).map((r) => {
     const tr = scEpisodeRow(r);
-    SC.cell(tr, SC.fmt('int', r.vistas_interesadas), 'num');
-    SC.cell(tr, SC.fmt('int', r.vistas), 'num');
-    SC.cell(tr, SC.fmt('d1', r.horas), 'num');
-    SC.cell(tr, SC.mmss(r.vista_media_seg), 'num');
-    SC.cell(tr, SC.fmt('signed', r.subs_netos), 'num');
+    SC.cell(tr, SC.fmt('int', r.vistas_interesadas), 'num' + scLvl(r.nivel_vistas_interesadas));
+    SC.cell(tr, SC.fmt('int', r.vistas), 'num' + scLvl(r.nivel_vistas));
+    SC.cell(tr, SC.fmt('d1', r.horas), 'num' + scLvl(r.nivel_horas));
+    SC.cell(tr, SC.mmss(r.vista_media_seg), 'num' + scLvl(r.nivel_vista_media_seg));
+    SC.cell(tr, SC.fmt('signed', r.subs_netos), 'num' + scLvl(r.nivel_subs_netos));
     SC.cell(tr, SC.fmt('int', r.impresiones), 'num');
-    SC.cell(tr, SC.fmt('pct2', r.ctr), 'num');
-    SC.cell(tr, SC.fmt('int', r.chat), 'num');
+    SC.cell(tr, SC.fmt('pct2', r.ctr), 'num' + scLvl(r.nivel_ctr));
+    SC.cell(tr, SC.fmt('int', r.chat), 'num' + scLvl(r.nivel_chat));
     return tr;
   }));
 });
@@ -633,7 +635,7 @@ dash.draw('hbar', (el) => {
   const g = svg.selectAll('g').data(rows).join('g').attr('transform', (r, i) => `translate(0,${i * rowH})`);
   g.append('text').attr('class', (r) => 'sc-bar-label' + (el.dataset.hl && r[lab] === sel ? ' is-sel' : '')).attr('y', 12).text((r) => r[lab]);
   g.append('rect').attr('y', 16).attr('height', bh).attr('rx', 2).attr('width', (r) => Math.max(1, x(r[f])))
-    .style('fill', dash.colors[Number(el.dataset.color || 0)])
+    .style('fill', (r) => (el.dataset.lvl ? LVL[r['nivel_' + f]] || 'var(--cds-chart-muted)' : dash.colors[Number(el.dataset.color || 0)]))
     .attr('opacity', (r) => (el.dataset.hl && r[lab] !== sel ? 0.55 : 1));
   g.append('text').attr('class', 'sc-bar-val').attr('x', (r) => x(r[f]) + 6).attr('y', 16 + bh / 2).attr('dy', '0.35em').text((r) => SC.fmt(fmt, r[f]));
   g.append('rect').attr('width', w).attr('height', rowH - 2).attr('fill', 'transparent');

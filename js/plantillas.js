@@ -32,6 +32,7 @@ window.Plantillas = (() => {
     const progs = val('programas');
     const reg = progs.filter((r) => r.tipo === 'Programa en vivo');
     const lid = leader(reg, 'vi_prom'), conv = leader(reg, 'subs_100'), ret = leader(reg, 'vista_media_seg'), ctrBajo = leader(reg, 'ctr', -1);
+    const extremo = Math.max(1, Math.round(reg.length * 2 / 7));
     const chicos = progs.filter((r) => r.episodios < 5).map((r) => `${esc(r.programa)} (${r.episodios})`);
     const opciones = progs.map((r) => `<option>${esc(r.programa)}</option>`).join('');
     const sel = dash.params().programa || (progs[0] && progs[0].programa) || '';
@@ -133,15 +134,20 @@ window.Plantillas = (() => {
 <section class="sc-sec" id="programas">
   <h2 class="sc-h2">5. Comparativo de programas</h2>
   <p class="sc-what">Los programas tienen distinta cantidad de episodios, así que para compararlos se usan promedios <b>por episodio</b> y tasas, no totales. Solo episodios publicados en ${meta.anio}.</p>
+  <div class="sc-card">
+    <h3 class="sc-h3">Cómo leer los colores</h3>
+    <div class="sp-legend"><span class="sp-pill lvl-alto">Alto</span><span class="sp-pill lvl-medio">Medio</span><span class="sp-pill lvl-bajo">Bajo</span></div>
+    <p class="sc-what"><b>En los gráficos, la tabla y las tarjetas de programa</b>, cada programa en vivo se compara con los demás programas en vivo: los ${extremo} mejores en esa métrica van en verde, los del medio en amarillo y los ${extremo} últimos en rojo. Los formatos complementarios van en gris porque tienen otro formato y, a veces, pocas piezas. <b>En el gráfico y la tabla de emisiones del programa elegido</b>, cada emisión se compara con las demás del mismo programa: el tercio superior en verde, el medio en amarillo y el inferior en rojo. Rojo no significa "malo": significa "por debajo del resto".</p>
+  </div>
   <div class="sc-four">
     <div class="sc-card"><h3 class="sc-h3">Vistas interesadas por episodio</h3><p class="sc-what">Alcance real de cada emisión.</p>
-      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="vi_prom" data-label="programa" data-fmt="d1" data-hl="1" data-name="Promedio por episodio" data-extra="vi_mediana|Mediana|d1;episodios|Episodios|int" style="min-height:400px"></div></div>
+      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="vi_prom" data-label="programa" data-fmt="d1" data-hl="1" data-lvl="1" data-name="Promedio por episodio" data-extra="vi_mediana|Mediana|d1;episodios|Episodios|int" style="min-height:400px"></div></div>
     <div class="sc-card"><h3 class="sc-h3">Horas vistas por episodio</h3><p class="sc-what">Profundidad: cuánto tiempo total genera cada emisión.</p>
-      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="horas_prom" data-label="programa" data-fmt="d1" data-hl="1" data-name="Horas por episodio" data-extra="horas|Horas totales|int" style="min-height:400px"></div></div>
+      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="horas_prom" data-label="programa" data-fmt="d1" data-hl="1" data-lvl="1" data-name="Horas por episodio" data-extra="horas|Horas totales|int" style="min-height:400px"></div></div>
     <div class="sc-card"><h3 class="sc-h3">Suscriptores cada 100 vistas interesadas</h3><p class="sc-what">Conversión: qué tanto el programa convierte audiencia en comunidad.</p>
-      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="subs_100" data-label="programa" data-fmt="d2" data-color="1" data-hl="1" data-name="Subs cada 100 vistas int." data-extra="subs_netos|Suscriptores netos|signed" style="min-height:400px"></div></div>
+      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="subs_100" data-label="programa" data-fmt="d2" data-color="1" data-hl="1" data-lvl="1" data-name="Subs cada 100 vistas int." data-extra="subs_netos|Suscriptores netos|signed" style="min-height:400px"></div></div>
     <div class="sc-card"><h3 class="sc-h3">CTR de la miniatura</h3><p class="sc-what">Atractivo de portada y título (ponderado por impresiones).</p>
-      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="ctr" data-label="programa" data-fmt="pct2" data-color="1" data-hl="1" data-name="CTR" data-extra="impresiones|Impresiones|int" style="min-height:400px"></div></div>
+      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="ctr" data-label="programa" data-fmt="pct2" data-color="1" data-hl="1" data-lvl="1" data-name="CTR" data-extra="impresiones|Impresiones|int" style="min-height:400px"></div></div>
   </div>
   ${lid ? `<div class="sc-card">
     <h3 class="sc-h3">Cómo leerlo</h3>
@@ -167,17 +173,17 @@ window.Plantillas = (() => {
   </div>
   <div class="sc-kpis sc-kpis-sm">
     <div class="sc-card sc-kpi"><div class="sc-kpi-l">Episodios</div>${N('programa_sel', 'episodios', {tag: 'div', cls: 'sc-kpi-v'})}</div>
-    <div class="sc-card sc-kpi"><div class="sc-kpi-l">Vistas interesadas</div>${N('programa_sel', 'vistas_interesadas', {tag: 'div', cls: 'sc-kpi-v'})}<div class="sc-kpi-d">${N('programa_sel', 'vi_prom', {tag: 'span', fmt: 'd1'})} por episodio</div></div>
-    <div class="sc-card sc-kpi"><div class="sc-kpi-l">Horas vistas</div>${N('programa_sel', 'horas', {tag: 'div', cls: 'sc-kpi-v', fmt: 'h'})}<div class="sc-kpi-d">${N('programa_sel', 'horas_prom', {tag: 'span', fmt: 'd1'})} h por episodio</div></div>
-    <div class="sc-card sc-kpi"><div class="sc-kpi-l">Vista media</div>${N('programa_sel', 'vista_media_seg', {tag: 'div', cls: 'sc-kpi-v', fmt: 'dur'})}<div class="sc-kpi-d">${N('programa_sel', 'pct_reproducido', {tag: 'span', fmt: 'pct'})} de cada emisión</div></div>
-    <div class="sc-card sc-kpi"><div class="sc-kpi-l">Suscriptores netos</div>${N('programa_sel', 'subs_netos', {tag: 'div', cls: 'sc-kpi-v', fmt: 'signed'})}<div class="sc-kpi-d">${N('programa_sel', 'subs_100', {tag: 'span', fmt: 'd2'})} cada 100 vistas int.</div></div>
-    <div class="sc-card sc-kpi"><div class="sc-kpi-l">CTR</div>${N('programa_sel', 'ctr', {tag: 'div', cls: 'sc-kpi-v', fmt: 'pct2'})}<div class="sc-kpi-d">sobre ${N('programa_sel', 'impresiones', {tag: 'span'})} impresiones</div></div>
+    <div class="sc-card sc-kpi sp-kpi"><div class="sc-kpi-l">Vistas interesadas</div>${N('programa_sel', 'vistas_interesadas', {tag: 'div', cls: 'sc-kpi-v', lvl: 'nivel_vi_prom'})}<div class="sc-kpi-d">${N('programa_sel', 'vi_prom', {tag: 'span', fmt: 'd1'})} por episodio</div></div>
+    <div class="sc-card sc-kpi sp-kpi"><div class="sc-kpi-l">Horas vistas</div>${N('programa_sel', 'horas', {tag: 'div', cls: 'sc-kpi-v', fmt: 'h', lvl: 'nivel_horas_prom'})}<div class="sc-kpi-d">${N('programa_sel', 'horas_prom', {tag: 'span', fmt: 'd1'})} h por episodio</div></div>
+    <div class="sc-card sc-kpi sp-kpi"><div class="sc-kpi-l">Vista media</div>${N('programa_sel', 'vista_media_seg', {tag: 'div', cls: 'sc-kpi-v', fmt: 'dur', lvl: 'nivel_vista_media_seg'})}<div class="sc-kpi-d">${N('programa_sel', 'pct_reproducido', {tag: 'span', fmt: 'pct'})} de cada emisión</div></div>
+    <div class="sc-card sc-kpi sp-kpi"><div class="sc-kpi-l">Suscriptores netos</div>${N('programa_sel', 'subs_netos', {tag: 'div', cls: 'sc-kpi-v', fmt: 'signed', lvl: 'nivel_subs_100'})}<div class="sc-kpi-d">${N('programa_sel', 'subs_100', {tag: 'span', fmt: 'd2'})} cada 100 vistas int.</div></div>
+    <div class="sc-card sc-kpi sp-kpi"><div class="sc-kpi-l">CTR</div>${N('programa_sel', 'ctr', {tag: 'div', cls: 'sc-kpi-v', fmt: 'pct2', lvl: 'nivel_ctr'})}<div class="sc-kpi-d">sobre ${N('programa_sel', 'impresiones', {tag: 'span'})} impresiones</div></div>
     <div class="sc-card sc-kpi"><div class="sc-kpi-l">Participación en vivo</div>${N('programa_sel', 'chat', {tag: 'div', cls: 'sc-kpi-v'})}<div class="sc-kpi-d">mensajes de chat, ${N('programa_sel', 'reacciones', {tag: 'span'})} reacciones y ${N('programa_sel', 'me_gusta', {tag: 'span'})} "Me gusta"</div></div>
   </div>
   <div class="sc-two sc-two-wide">
     <div class="sc-card">
       <h3 class="sc-h3">Vistas interesadas por episodio · <span data-draw="sel-name">—</span></h3>
-      <p class="sc-what">En orden de publicación. La línea punteada es el promedio: los episodios por encima son los que conviene estudiar (invitados, temas, títulos).</p>
+      <p class="sc-what">En orden de publicación, con color según el nivel frente a las demás emisiones del programa. La línea punteada es el promedio: los episodios por encima son los que conviene estudiar (invitados, temas, títulos).</p>
       <div class="sc-chart" data-draw="ep_bars" style="min-height:260px"></div>
     </div>
     <div class="sc-card">
