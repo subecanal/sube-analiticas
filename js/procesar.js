@@ -77,20 +77,21 @@ window.Procesar = (() => {
     const diario = (diarioCSV || []).filter((r) => r['Fecha'])
       .map((r) => ({fecha: r['Fecha'], vistas_interesadas: num(r['Vistas interesadas']) || 0}));
 
-    // Año del informe: el configurado, o el más reciente con datos
-    const anios = diario.map((r) => +r.fecha.slice(0, 4)).concat(videos.map((r) => r._pub ? +r._pub.slice(0, 4) : 0));
-    const anio = C.anio || Math.max(...anios);
+    // YouTube Studio exporta como máximo 500 filas por tabla: si se llega, pueden faltar videos
+    const tope = [];
+    if (videos.length >= 500) tope.push(C.archivoCanal);
 
     // Programa de cada video según la playlist (el primero que lo nombra gana)
     const programaDe = new Map();
     for (const p of C.programas) {
       const t = parseCSV(get(p.archivo, 'contenido', 'Datos de la tabla'));
       if (!t) { faltan.push(`${p.archivo} - contenido - Datos de la tabla.csv`); continue; }
+      if (t.filter((r) => r['Contenido'] && r['Contenido'] !== 'Total').length >= 500) tope.push(p.archivo);
       for (const r of t) if (r['Contenido'] && r['Contenido'] !== 'Total' && !programaDe.has(r['Contenido'])) programaDe.set(r['Contenido'], p.nombre);
     }
 
     const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-    const contenidos = videos.filter((r) => r._pub && +r._pub.slice(0, 4) === anio).map((r) => {
+    const contenidos = videos.filter((r) => r._pub).map((r) => {
       const dur = num(r['Duración']) || 0;
       const formato = dur <= C.maxDuracionShort ? 'Short' : 'Largo';
       const imp = num(r['Impresiones de miniaturas']) || 0, ctr = num(r['Tasa de clics de las miniaturas (%)']) || 0;
@@ -137,9 +138,25 @@ window.Procesar = (() => {
       }
     }
     const fechas = diario.map((r) => r.fecha).sort();
+    const anios = [...new Set(contenidos.map((r) => +r.fecha.slice(0, 4)))].sort((a, b) => b - a);
+    if (!anios.length) throw new Error('La tabla del canal no tiene videos con fecha de publicación reconocible.');
     return {
       contenidos, canal, diario, fuentes,
-      meta: {anio, desde: fechas[0] || null, hasta: fechas[fechas.length - 1] || null, faltan, cargado: new Date().toISOString()},
+      meta: {anios, tope, exportDesde: fechas[0] || null, exportHasta: fechas[fechas.length - 1] || null, faltan, cargado: new Date().toISOString()},
+    };
+  }
+
+  // Recorta los datos a un año: contenidos publicados ese año y vistas diarias de ese año.
+  // Las fuentes de tráfico y el total del canal vienen ya sumados y no se pueden recortar.
+  function delAnio(d, anio) {
+    const enAnio = (r) => +r.fecha.slice(0, 4) === anio;
+    const {exportDesde, exportHasta} = d.meta;
+    const desde = exportDesde && exportDesde > anio + '-01-01' ? exportDesde : anio + '-01-01';
+    const hasta = exportHasta && exportHasta < anio + '-12-31' ? exportHasta : anio + '-12-31';
+    return {
+      anio,
+      contenidos: d.contenidos.filter(enAnio), diario: d.diario.filter(enAnio), canal: d.canal, fuentes: d.fuentes,
+      meta: {...d.meta, anio, desde, hasta},
     };
   }
 
@@ -184,5 +201,5 @@ window.Procesar = (() => {
     return mapa;
   }
 
-  return {procesar, leerArchivos, leerCarpeta, parseCSV, norm, fecha};
+  return {procesar, delAnio, leerArchivos, leerCarpeta, parseCSV, norm, fecha};
 })();

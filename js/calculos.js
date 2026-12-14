@@ -167,7 +167,7 @@ dash.calc('programas', {
     const regulares = window.CONFIG.programas.filter((p) => p.tipo === 'vivo').map((p) => p.nombre);
     const otros = window.CONFIG.programas.filter((p) => p.tipo !== 'vivo').map((p) => p.nombre);
     const r1 = (v) => Math.round(v * 10) / 10;
-    const rows = [...regulares, ...otros].filter((programa) => contenidos.some((r) => r.programa === programa)).map((programa) => {
+    return [...regulares, ...otros].filter((programa) => contenidos.some((r) => r.programa === programa)).map((programa) => {
       const rs = contenidos.filter((r) => r.programa === programa);
       const sum = (k) => rs.reduce((a, r) => a + (Number(r[k]) || 0), 0);
       const vi = sum('vistas_interesadas');
@@ -196,13 +196,6 @@ dash.calc('programas', {
         horas_al_aire: r1(sum('horas_al_aire')),
       };
     });
-    // Nivel frente a los otros programas en vivo: los mejores puestos alto, los últimos bajo. Los formatos complementarios no llevan nivel.
-    const vivos = rows.filter((r) => r.tipo === 'Programa en vivo');
-    const extremo = Math.max(1, Math.round(vivos.length * 2 / 7));
-    for (const k of ['vi_prom', 'vi_mediana', 'horas_prom', 'vista_media_seg', 'pct_reproducido', 'subs_100', 'ctr']) {
-      vivos.slice().sort((a, b) => b[k] - a[k]).forEach((r, i) => { r['nivel_' + k] = i < extremo ? 'alto' : i >= vivos.length - extremo ? 'bajo' : 'medio'; });
-    }
-    return rows;
   },
 });
 
@@ -222,13 +215,7 @@ dash.calc('episodios_sel', {
   inputs: ['contenidos'],
   fn: (contenidos) => {
     const elegido = dash.params().programa || window.CONFIG.programas[0].nombre;
-    const rows = contenidos.filter((r) => r.programa === elegido).sort((a, b) => a.fecha.localeCompare(b.fecha)).map((r) => ({...r}));
-    // Nivel de cada emisión frente a las demás del programa: tercio superior, medio e inferior
-    for (const k of ['vistas_interesadas', 'vistas', 'horas', 'vista_media_seg', 'subs_netos', 'ctr', 'chat']) {
-      const s = rows.slice().sort((a, b) => b[k] - a[k]);
-      s.forEach((r, i) => { r['nivel_' + k] = i < s.length / 3 ? 'alto' : i >= (2 * s.length) / 3 ? 'bajo' : 'medio'; });
-    }
-    return rows;
+    return contenidos.filter((r) => r.programa === elegido).sort((a, b) => a.fecha.localeCompare(b.fecha));
   },
 });
 
@@ -384,7 +371,7 @@ dash.calc('titulos', {
         vi_con: mediana(con.map((r) => r.indice_vi)), vi_sin: mediana(sin.map((r) => r.indice_vi)),
         nivel: dif >= 5 ? 'alto' : dif <= -5 ? 'bajo' : 'medio',
       };
-    });
+    }).filter((r) => r.con_n >= 2 && r.sin_n >= 2); // con menos no hay comparación posible
   },
 });
 

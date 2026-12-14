@@ -3,8 +3,10 @@
   const app = document.getElementById('app');
   const barra = document.getElementById('barra');
   const estado = document.getElementById('estado');
-  const CLAVE = 'informes-youtube-datos';
-  let datos = null;
+  const CLAVE = 'informes-youtube-datos-v2';
+  let datos = null; // todo lo que traen los CSV
+  let vista = null; // lo del año elegido
+  let anio = null;
 
   function aviso(texto, tipo) {
     estado.textContent = texto || '';
@@ -14,15 +16,31 @@
 
   function usar(d, origen) {
     datos = d;
-    dash.setData(d);
-    const primero = Plantillas.vivos()[0] || window.CONFIG.programas[0];
-    if (!dash.params().programa) dash.params().programa = primero ? primero.nombre : '';
     try { localStorage.setItem(CLAVE, JSON.stringify(d)); } catch (e) { /* el navegador no deja guardar: no pasa nada */ }
-    const faltan = d.meta.faltan.length ? ` Faltaron ${d.meta.faltan.length} archivos (ver "Cómo se armó este informe").` : '';
-    aviso(`Datos ${origen}: ${d.contenidos.length} contenidos publicados en ${d.meta.anio}, del ${Plantillas.fechaLarga(d.meta.desde)} al ${Plantillas.fechaLarga(d.meta.hasta)}.${faltan}`, d.meta.faltan.length ? 'warn' : 'ok');
+    const pedido = Number(window.CONFIG.anio);
+    elegirAnio(d.meta.anios.includes(pedido) ? pedido : d.meta.anios[0], origen);
     armarBarra();
     if (!location.hash || location.hash === '#/cargar') location.hash = '#/general';
     else mostrar();
+  }
+
+  // Deja a la vista los datos de un año y avisa si pueden estar incompletos
+  function elegirAnio(n, origen) {
+    anio = n;
+    const d = Procesar.delAnio(datos, n);
+    vista = d;
+    dash.setData(d);
+    const vivos = Plantillas.vivos();
+    if (!vivos.some((p) => p.nombre === dash.params().programa)) {
+      dash.params().programa = vivos[0] ? vivos[0].nombre : (d.contenidos[0] || {}).programa || '';
+    }
+    const avisos = [];
+    const desde = datos.meta.exportDesde;
+    if (desde && desde > n + '-01-01') avisos.push(`Los CSV traen datos desde el ${Plantillas.fechaLarga(desde)}: si el canal ya publicaba antes, las cifras de ${n} están incompletas.`);
+    if (datos.meta.tope.length) avisos.push(`Alguna tabla llegó al máximo de 500 filas de YouTube Studio (${datos.meta.tope.join(', ')}): pueden faltar videos.`);
+    if (datos.meta.faltan.length) avisos.push(`Faltaron ${datos.meta.faltan.length} archivos (ver "Cómo se armó este informe").`);
+    const base = `Datos ${origen || 'cargados'}: ${d.contenidos.length} contenidos publicados en ${n}.`;
+    aviso([base, ...avisos].join(' '), avisos.length ? 'warn' : 'ok');
   }
 
   async function cargarArchivos(lista) {
@@ -55,9 +73,29 @@
     imprimir.addEventListener('click', () => window.print());
     const nuevo = document.createElement('a');
     nuevo.href = '#/cargar'; nuevo.textContent = 'Cargar otros CSV'; nuevo.className = 'ap-btn';
-    acciones.append(imprimir, nuevo);
+    const selector = document.createElement('select');
+    selector.className = 'dash-select';
+    selector.setAttribute('aria-label', 'Año del informe');
+    for (const n of datos.meta.anios) selector.add(new Option('Año ' + n, n));
+    selector.value = anio;
+    selector.addEventListener('change', () => cambiarAnio(Number(selector.value)));
+    acciones.append(selector, imprimir, nuevo);
     barra.append(nav, acciones);
     barra.hidden = false;
+  }
+
+  // Cambia de año sin salir del informe que se está mirando
+  function cambiarAnio(n) {
+    const m = /^#\/programa\/(\d+)$/.exec(location.hash);
+    const abierto = m ? (Plantillas.vivos()[+m[1] - 1] || {}).nombre : null;
+    elegirAnio(n);
+    armarBarra();
+    if (abierto) {
+      const i = Plantillas.vivos().findIndex((p) => p.nombre === abierto);
+      const destino = i >= 0 ? '#/programa/' + (i + 1) : '#/detallado';
+      if (destino !== location.hash) { location.hash = destino; return; }
+    }
+    mostrar();
   }
 
   function marcarActivo() {
@@ -113,13 +151,13 @@
     const C = window.CONFIG;
     let html, titulo;
     const m = /^programa\/(\d+)$/.exec(ruta);
-    if (ruta === 'detallado') { html = Plantillas.detallado(datos.meta); titulo = 'Informe por programa'; }
+    if (ruta === 'detallado') { html = Plantillas.detallado(vista.meta); titulo = 'Informe por programa'; }
     else if (m) {
-      html = Plantillas.programa(datos.meta, +m[1]);
+      html = Plantillas.programa(vista.meta, +m[1]);
       const p = Plantillas.vivos()[+m[1] - 1];
       titulo = p ? p.nombre : 'Programa';
-    } else { html = Plantillas.general(datos.meta); titulo = 'Informe general'; }
-    document.title = `${titulo} · ${C.canal} · ${datos.meta.anio}`;
+    } else { html = Plantillas.general(vista.meta); titulo = 'Informe general'; }
+    document.title = `${titulo} · ${C.canal} · ${anio}`;
     app.innerHTML = html;
     despuesDeDibujar();
     dash.redraw(app);
@@ -138,7 +176,7 @@
     } catch (e) { console.warn(e); }
     try {
       const guardado = JSON.parse(localStorage.getItem(CLAVE) || 'null');
-      if (guardado && guardado.contenidos) { usar(guardado, 'cargados anteriormente en este navegador'); return; }
+      if (guardado && guardado.contenidos && guardado.meta && guardado.meta.anios) { usar(guardado, 'cargados anteriormente en este navegador'); return; }
     } catch (e) { /* nada guardado */ }
     aviso('');
     mostrar();

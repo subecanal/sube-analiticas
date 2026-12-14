@@ -4,8 +4,6 @@ const LVL = {alto: 'var(--color-ok)', medio: 'var(--color-warn)', bajo: 'var(--c
 const LVL_TXT = {alto: 'Alto', medio: 'Medio', bajo: 'Bajo'};
 
 
-const scLvl = (lv) => (lv ? ' lvl-' + lv : '');
-
 function spWhere(rows, where) {
   const conds = where.split('&').map((c) => c.split('=').map(decodeURIComponent));
   return rows.find((r) => conds.every(([k, v]) => String(r[k]) === v));
@@ -40,51 +38,7 @@ dash.draw('semanal', (el) => {
   const x = d3.scaleUtc(d3.extent(data, (r) => r.d), [m.l, w - m.r]);
   const y = d3.scaleLinear([0, d3.max(data, (r) => r.vistas_interesadas) * 1.12], [h - m.b, m.t]).nice();
   const svg = d3.create('svg').attr('width', w).attr('height', h).attr('role', 'img')
-    .attr('aria-label', 'Línea de vistas interesadas por semana de todo el canal, de enero a diciembre de 2026');
-  svg.append('g').attr('class', 'sc-grid').attr('transform', `translate(${m.l},0)`)
-    .call(d3.axisLeft(y).ticks(4).tickSize(-(w - m.l - m.r)).tickFormat(''))
-    .call((g) => g.select('.domain').remove());
-  svg.append('g').attr('class', 'sc-axis').attr('transform', `translate(${m.l},0)`)
-    .call(d3.axisLeft(y).ticks(4).tickFormat((v) => SC.fmt('short', v)).tickSize(0).tickPadding(8))
-    .call((g) => g.select('.domain').remove());
-  svg.append('g').attr('class', 'sc-axis').attr('transform', `translate(0,${h - m.b})`)
-    .call(d3.axisBottom(x).ticks(d3.utcMonth.every(w < 520 ? 2 : 1)).tickFormat((d) => SC.MESES[d.getUTCMonth()]).tickSizeOuter(0));
-  const color = dash.colors[0];
-  svg.append('path').datum(data).style('fill', color).attr('opacity', 0.12)
-    .attr('d', d3.area().x((r) => x(r.d)).y0(h - m.b).y1((r) => y(r.vistas_interesadas)));
-  svg.append('path').datum(data).attr('fill', 'none').style('stroke', color).attr('stroke-width', 2)
-    .attr('d', d3.line().x((r) => x(r.d)).y((r) => y(r.vistas_interesadas)));
-  const max = data.reduce((a, r) => (r.vistas_interesadas > a.vistas_interesadas ? r : a), data[0]);
-  svg.append('circle').attr('cx', x(max.d)).attr('cy', y(max.vistas_interesadas)).attr('r', 4).style('fill', color);
-  const lbl = svg.append('text').attr('class', 'sc-annot').attr('y', y(max.vistas_interesadas) - 10)
-    .text('Pico: ' + SC.fmt('int', max.vistas_interesadas) + ' (sem. ' + SC.fechaCorta(max.semana) + ')');
-  const dot = svg.append('circle').attr('r', 4).style('fill', color).style('stroke', 'var(--color-bg)').attr('stroke-width', 2).attr('opacity', 0);
-  const overlay = svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', w - m.l - m.r).attr('height', h - m.t - m.b).attr('fill', 'transparent');
-  el.replaceChildren(svg.node());
-  const tl = lbl.node().getComputedTextLength();
-  lbl.attr('x', Math.min(Math.max(m.l, x(max.d) - tl / 2), w - m.r - tl));
-  const tt = SC.tip(el);
-  const bis = d3.bisector((r) => r.d).center;
-  overlay.on('pointermove', (ev) => {
-    const r = data[bis(data, x.invert(d3.pointer(ev)[0]))];
-    dot.attr('cx', x(r.d)).attr('cy', y(r.vistas_interesadas)).attr('opacity', 1);
-    const lines = [['Vistas interesadas', SC.fmt('int', r.vistas_interesadas)]];
-    if (r.dias < 7) lines.push(['Semana parcial', r.dias + ' días con datos']);
-    tt.show(ev, 'Semana del ' + SC.fecha(r.semana), lines);
-  }).on('pointerleave', () => { dot.attr('opacity', 0); tt.hide(); });
-});
-
-// Línea semanal
-dash.draw('semanal', (el) => {
-  const rows = SC.ready(el, 'semanal');
-  if (!rows) return;
-  const data = rows.map((r) => ({...r, d: new Date(r.semana + 'T00:00:00Z')}));
-  const w = Math.max(280, el.clientWidth), h = 260;
-  const m = {t: 24, r: 16, b: 28, l: 48};
-  const x = d3.scaleUtc(d3.extent(data, (r) => r.d), [m.l, w - m.r]);
-  const y = d3.scaleLinear([0, d3.max(data, (r) => r.vistas_interesadas) * 1.12], [h - m.b, m.t]).nice();
-  const svg = d3.create('svg').attr('width', w).attr('height', h).attr('role', 'img')
-    .attr('aria-label', 'Línea de vistas interesadas por semana de todo el canal, de enero a diciembre de 2026');
+    .attr('aria-label', 'Línea de vistas interesadas por semana de todo el canal, de enero a diciembre de ' + dash.value('anio'));
   svg.append('g').attr('class', 'sc-grid').attr('transform', `translate(${m.l},0)`)
     .call(d3.axisLeft(y).ticks(4).tickSize(-(w - m.l - m.r)).tickFormat(''))
     .call((g) => g.select('.domain').remove());
@@ -163,7 +117,7 @@ dash.draw('mensual', (el) => {
   const ticks = ax.selectAll('.tick text:not(.sc-sub)');
   if (ticks.nodes().some((n) => n.getComputedTextLength() > room)) ticks.text((mes) => mes.slice(0, 1));
   const tt = SC.tip(el);
-  bars.on('pointermove', (ev, r) => tt.show(ev, r.mes + ' 2026', [
+  bars.on('pointermove', (ev, r) => tt.show(ev, r.mes + ' ' + dash.value('anio'), [
     ['Piezas publicadas', r.piezas + ' (' + r.piezas_short + ' Shorts, ' + r.piezas_largo + ' largos)'],
     ['Vistas int. largos', SC.fmt('int', r.vi_largo)],
     ['Vistas int. Shorts', SC.fmt('int', r.vi_short)],
@@ -277,15 +231,15 @@ dash.draw('prog_table', (el) => {
     SC.cell(tr, r.programa, 'sc-strong');
     SC.cell(tr, SC.fmt('int', r.episodios), 'num');
     SC.cell(tr, SC.fmt('int', r.vistas_interesadas), 'num');
-    SC.cell(tr, SC.fmt('d1', r.vi_prom), 'num' + scLvl(r.nivel_vi_prom));
-    SC.cell(tr, SC.fmt('d1', r.vi_mediana), 'num' + scLvl(r.nivel_vi_mediana));
-    SC.cell(tr, SC.fmt('d1', r.horas_prom), 'num' + scLvl(r.nivel_horas_prom));
-    SC.cell(tr, SC.mmss(r.vista_media_seg), 'num' + scLvl(r.nivel_vista_media_seg));
-    SC.cell(tr, SC.fmt('pct', r.pct_reproducido), 'num' + scLvl(r.nivel_pct_reproducido));
+    SC.cell(tr, SC.fmt('d1', r.vi_prom), 'num');
+    SC.cell(tr, SC.fmt('d1', r.vi_mediana), 'num');
+    SC.cell(tr, SC.fmt('d1', r.horas_prom), 'num');
+    SC.cell(tr, SC.mmss(r.vista_media_seg), 'num');
+    SC.cell(tr, SC.fmt('pct', r.pct_reproducido), 'num');
     SC.cell(tr, SC.fmt('signed', r.subs_netos), 'num');
-    SC.cell(tr, SC.fmt('d2', r.subs_100), 'num' + scLvl(r.nivel_subs_100));
+    SC.cell(tr, SC.fmt('d2', r.subs_100), 'num');
     SC.cell(tr, SC.fmt('int', r.impresiones), 'num');
-    SC.cell(tr, SC.fmt('pct2', r.ctr), 'num' + scLvl(r.nivel_ctr));
+    SC.cell(tr, SC.fmt('pct2', r.ctr), 'num');
     return tr;
   }));
 });
@@ -294,7 +248,7 @@ dash.draw('prog_table', (el) => {
 dash.draw('ep_bars', (el) => {
   const rows = SC.ready(el, 'episodios_sel');
   if (!rows) return;
-  if (!rows.length) { const p = document.createElement('p'); p.className = 'sc-empty'; p.textContent = 'Este programa no tiene episodios publicados en 2026.'; el.replaceChildren(p); return; }
+  if (!rows.length) { const p = document.createElement('p'); p.className = 'sc-empty'; p.textContent = 'Este programa no tiene episodios publicados en ' + dash.value('anio') + '.'; el.replaceChildren(p); return; }
   const w = Math.max(280, el.clientWidth), h = 260;
   const m = {t: 22, r: 8, b: 30, l: 44};
   const lab = (r, i) => { const mm = /#\s?(\d+)/.exec(r.titulo); return mm ? '#' + mm[1] : String(i + 1); };
@@ -314,7 +268,7 @@ dash.draw('ep_bars', (el) => {
   const mean = d3.mean(rows, (r) => r.vistas_interesadas);
   const g = svg.append('g').selectAll('g').data(rows).join('g');
   g.append('rect').attr('x', (r) => x(r.id)).attr('width', x.bandwidth()).attr('y', (r) => y(r.vistas_interesadas))
-    .attr('height', (r) => y(0) - y(r.vistas_interesadas)).attr('rx', 2).style('fill', (r) => LVL[r.nivel_vistas_interesadas] || dash.colors[0]);
+    .attr('height', (r) => y(0) - y(r.vistas_interesadas)).attr('rx', 2).style('fill', dash.colors[0]);
   if (x.bandwidth() > 26) {
     g.append('text').attr('class', 'sc-bar-val').attr('text-anchor', 'middle').attr('x', (r) => x(r.id) + x.bandwidth() / 2)
       .attr('y', (r) => y(r.vistas_interesadas) - 5).text((r) => SC.fmt('int', r.vistas_interesadas));
@@ -350,14 +304,14 @@ dash.draw('sel_table', (el) => {
   if (!rows) return;
   el.replaceChildren(...rows.slice().sort((a, b) => b.vistas_interesadas - a.vistas_interesadas).map((r) => {
     const tr = scEpisodeRow(r);
-    SC.cell(tr, SC.fmt('int', r.vistas_interesadas), 'num' + scLvl(r.nivel_vistas_interesadas));
-    SC.cell(tr, SC.fmt('int', r.vistas), 'num' + scLvl(r.nivel_vistas));
-    SC.cell(tr, SC.fmt('d1', r.horas), 'num' + scLvl(r.nivel_horas));
-    SC.cell(tr, SC.mmss(r.vista_media_seg), 'num' + scLvl(r.nivel_vista_media_seg));
-    SC.cell(tr, SC.fmt('signed', r.subs_netos), 'num' + scLvl(r.nivel_subs_netos));
+    SC.cell(tr, SC.fmt('int', r.vistas_interesadas), 'num');
+    SC.cell(tr, SC.fmt('int', r.vistas), 'num');
+    SC.cell(tr, SC.fmt('d1', r.horas), 'num');
+    SC.cell(tr, SC.mmss(r.vista_media_seg), 'num');
+    SC.cell(tr, SC.fmt('signed', r.subs_netos), 'num');
     SC.cell(tr, SC.fmt('int', r.impresiones), 'num');
-    SC.cell(tr, SC.fmt('pct2', r.ctr), 'num' + scLvl(r.nivel_ctr));
-    SC.cell(tr, SC.fmt('int', r.chat), 'num' + scLvl(r.nivel_chat));
+    SC.cell(tr, SC.fmt('pct2', r.ctr), 'num');
+    SC.cell(tr, SC.fmt('int', r.chat), 'num');
     return tr;
   }));
 });
@@ -440,6 +394,7 @@ dash.draw('stack', (el) => {
 dash.draw('titulos', (el) => {
   const rows = SC.ready(el, 'titulos');
   if (!rows) return;
+  if (!rows.length) { const p = document.createElement('p'); p.className = 'sc-empty'; p.textContent = 'Este año no hay suficientes títulos para comparar ningún rasgo.'; el.replaceChildren(p); return; }
   const w = Math.max(280, el.clientWidth), bh = 12, rowH = 18 + bh * 2 + 2 + 14;
   const left = 0, right = 88;
   const max = Math.max(140, d3.max(rows, (r) => Math.max(r.ctr_con, r.ctr_sin)));
@@ -635,7 +590,7 @@ dash.draw('hbar', (el) => {
   const g = svg.selectAll('g').data(rows).join('g').attr('transform', (r, i) => `translate(0,${i * rowH})`);
   g.append('text').attr('class', (r) => 'sc-bar-label' + (el.dataset.hl && r[lab] === sel ? ' is-sel' : '')).attr('y', 12).text((r) => r[lab]);
   g.append('rect').attr('y', 16).attr('height', bh).attr('rx', 2).attr('width', (r) => Math.max(1, x(r[f])))
-    .style('fill', (r) => (el.dataset.lvl ? LVL[r['nivel_' + f]] || 'var(--cds-chart-muted)' : dash.colors[Number(el.dataset.color || 0)]))
+    .style('fill', dash.colors[Number(el.dataset.color || 0)])
     .attr('opacity', (r) => (el.dataset.hl && r[lab] !== sel ? 0.55 : 1));
   g.append('text').attr('class', 'sc-bar-val').attr('x', (r) => x(r[f]) + 6).attr('y', 16 + bh / 2).attr('dy', '0.35em').text((r) => SC.fmt(fmt, r[f]));
   g.append('rect').attr('width', w).attr('height', rowH - 2).attr('fill', 'transparent');

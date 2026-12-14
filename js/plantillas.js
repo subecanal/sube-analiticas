@@ -8,8 +8,9 @@ window.Plantillas = (() => {
   const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const MESES_N = {Ene: 'enero', Feb: 'febrero', Mar: 'marzo', Abr: 'abril', May: 'mayo', Jun: 'junio', Jul: 'julio', Ago: 'agosto', Sep: 'septiembre', Oct: 'octubre', Nov: 'noviembre', Dic: 'diciembre'};
   const fechaLarga = (iso) => { if (!iso) return '—'; const [y, m, d] = iso.split('-').map(Number); return d + ' de ' + MESES_L[m - 1] + ' de ' + y; };
-  const periodo = (meta) => meta.desde && meta.hasta ? `${fechaLarga(meta.desde).replace(/ de \d{4}$/, meta.desde.slice(0, 4) === meta.hasta.slice(0, 4) ? '' : '$&')} al ${fechaLarga(meta.hasta)}` : 'año ' + meta.anio;
+  const periodo = (meta) => meta.desde && meta.hasta && meta.desde <= meta.hasta ? `${fechaLarga(meta.desde).replace(/ de \d{4}$/, meta.desde.slice(0, 4) === meta.hasta.slice(0, 4) ? '' : '$&')} al ${fechaLarga(meta.hasta)}` : 'año ' + meta.anio;
   const val = (id) => dash.value(id) || [];
+  const exportado = (meta) => meta.exportDesde ? `del ${fechaLarga(meta.exportDesde)} al ${fechaLarga(meta.exportHasta)}` : 'completo';
 
   // Un número que se dibuja desde los datos
   function N(source, field, opts = {}) {
@@ -32,7 +33,6 @@ window.Plantillas = (() => {
     const progs = val('programas');
     const reg = progs.filter((r) => r.tipo === 'Programa en vivo');
     const lid = leader(reg, 'vi_prom'), conv = leader(reg, 'subs_100'), ret = leader(reg, 'vista_media_seg'), ctrBajo = leader(reg, 'ctr', -1);
-    const extremo = Math.max(1, Math.round(reg.length * 2 / 7));
     const chicos = progs.filter((r) => r.episodios < 5).map((r) => `${esc(r.programa)} (${r.episodios})`);
     const opciones = progs.map((r) => `<option>${esc(r.programa)}</option>`).join('');
     const sel = dash.params().programa || (progs[0] && progs[0].programa) || '';
@@ -54,7 +54,7 @@ window.Plantillas = (() => {
 <header class="sc-head" id="inicio">
   <p class="sc-kicker">${esc(C.canal)} · YouTube · ${esc(periodo(meta))}</p>
   <h1 class="sc-h1">Métricas de YouTube ${meta.anio}</h1>
-  <p class="sc-lede">Los ${N('kpis', 'piezas')} contenidos publicados en ${meta.anio} sumaron ${N('kpis', 'vistas_interesadas')} vistas interesadas (el ${N('kpis', 'pct_vi_canal', {fmt: 'pct'})} de todo el canal) y ${N('kpis', 'subs_netos', {fmt: 'signed'})} suscriptores netos. Los Shorts traen el ${N('mix', 'pct_short', {where: 'clave=vistas_interesadas', fmt: 'pct'})} de las vistas interesadas y el ${N('mix', 'pct_short', {where: 'clave=horas', fmt: 'pct'})} de las horas.</p>
+  <p class="sc-lede">Los ${N('kpis', 'piezas')} contenidos publicados en ${meta.anio} sumaron ${N('kpis', 'vistas_interesadas')} vistas interesadas (el ${N('kpis', 'pct_vi_canal', {fmt: 'pct'})} del total del canal en el período exportado) y ${N('kpis', 'subs_netos', {fmt: 'signed'})} suscriptores netos. Los Shorts traen el ${N('mix', 'pct_short', {where: 'clave=vistas_interesadas', fmt: 'pct'})} de las vistas interesadas y el ${N('mix', 'pct_short', {where: 'clave=horas', fmt: 'pct'})} de las horas.</p>
   <p class="sc-method">Criterio: salvo donde se indica, todo se calcula solo sobre contenidos <b>publicados en ${meta.anio}</b>, para medir la producción del año y no las vistas residuales de videos anteriores. Un <b>Short</b> es todo contenido de hasta ${C.maxDuracionShort} segundos.</p>
 </header>
 
@@ -79,7 +79,7 @@ window.Plantillas = (() => {
   <div class="sc-two">
     <div class="sc-card">
       <h3 class="sc-h3">Vistas interesadas por semana · todo el canal</h3>
-      <p class="sc-what">Fecha en que se miró, no en que se publicó. Incluye videos de cualquier año. Sirve para ver picos de audiencia y cuándo el canal "se movió".</p>
+      <p class="sc-what">Fecha en que se miró, no en que se publicó. Muestra lo mirado durante ${meta.anio}, incluidos videos de años anteriores. Sirve para ver picos de audiencia y cuándo el canal "se movió".</p>
       <div class="sc-chart" data-draw="semanal" style="min-height:260px"></div>
       <p class="sc-read">La primera y la última semana pueden estar incompletas.</p>
     </div>
@@ -116,7 +116,7 @@ window.Plantillas = (() => {
     <div class="sc-card">
       <h3 class="sc-h3">Cómo leerlo</h3>
       ${fuentesLectura.join('\n      ')}
-      <p class="sc-note">Este cuadro es de todo el canal, incluidos videos de años anteriores: YouTube no exporta las fuentes filtradas por fecha de publicación.</p>
+      <p class="sc-note"><b>No cambia con el selector de año:</b> suma todo el período exportado (${exportado(meta)}), porque YouTube entrega las fuentes ya sumadas.</p>
     </div>
   </div>
   <div class="sc-card">
@@ -134,20 +134,15 @@ window.Plantillas = (() => {
 <section class="sc-sec" id="programas">
   <h2 class="sc-h2">5. Comparativo de programas</h2>
   <p class="sc-what">Los programas tienen distinta cantidad de episodios, así que para compararlos se usan promedios <b>por episodio</b> y tasas, no totales. Solo episodios publicados en ${meta.anio}.</p>
-  <div class="sc-card">
-    <h3 class="sc-h3">Cómo leer los colores</h3>
-    <div class="sp-legend"><span class="sp-pill lvl-alto">Alto</span><span class="sp-pill lvl-medio">Medio</span><span class="sp-pill lvl-bajo">Bajo</span></div>
-    <p class="sc-what"><b>En los gráficos, la tabla y las tarjetas de programa</b>, cada programa en vivo se compara con los demás programas en vivo: los ${extremo} mejores en esa métrica van en verde, los del medio en amarillo y los ${extremo} últimos en rojo. Los formatos complementarios van en gris porque tienen otro formato y, a veces, pocas piezas. <b>En el gráfico y la tabla de emisiones del programa elegido</b>, cada emisión se compara con las demás del mismo programa: el tercio superior en verde, el medio en amarillo y el inferior en rojo. Rojo no significa "malo": significa "por debajo del resto".</p>
-  </div>
   <div class="sc-four">
     <div class="sc-card"><h3 class="sc-h3">Vistas interesadas por episodio</h3><p class="sc-what">Alcance real de cada emisión.</p>
-      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="vi_prom" data-label="programa" data-fmt="d1" data-hl="1" data-lvl="1" data-name="Promedio por episodio" data-extra="vi_mediana|Mediana|d1;episodios|Episodios|int" style="min-height:400px"></div></div>
+      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="vi_prom" data-label="programa" data-fmt="d1" data-hl="1" data-name="Promedio por episodio" data-extra="vi_mediana|Mediana|d1;episodios|Episodios|int" style="min-height:400px"></div></div>
     <div class="sc-card"><h3 class="sc-h3">Horas vistas por episodio</h3><p class="sc-what">Profundidad: cuánto tiempo total genera cada emisión.</p>
-      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="horas_prom" data-label="programa" data-fmt="d1" data-hl="1" data-lvl="1" data-name="Horas por episodio" data-extra="horas|Horas totales|int" style="min-height:400px"></div></div>
+      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="horas_prom" data-label="programa" data-fmt="d1" data-hl="1" data-name="Horas por episodio" data-extra="horas|Horas totales|int" style="min-height:400px"></div></div>
     <div class="sc-card"><h3 class="sc-h3">Suscriptores cada 100 vistas interesadas</h3><p class="sc-what">Conversión: qué tanto el programa convierte audiencia en comunidad.</p>
-      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="subs_100" data-label="programa" data-fmt="d2" data-color="1" data-hl="1" data-lvl="1" data-name="Subs cada 100 vistas int." data-extra="subs_netos|Suscriptores netos|signed" style="min-height:400px"></div></div>
+      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="subs_100" data-label="programa" data-fmt="d2" data-color="1" data-hl="1" data-name="Subs cada 100 vistas int." data-extra="subs_netos|Suscriptores netos|signed" style="min-height:400px"></div></div>
     <div class="sc-card"><h3 class="sc-h3">CTR de la miniatura</h3><p class="sc-what">Atractivo de portada y título (ponderado por impresiones).</p>
-      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="ctr" data-label="programa" data-fmt="pct2" data-color="1" data-hl="1" data-lvl="1" data-name="CTR" data-extra="impresiones|Impresiones|int" style="min-height:400px"></div></div>
+      <div class="sc-chart" data-draw="hbar" data-source="programas" data-field="ctr" data-label="programa" data-fmt="pct2" data-color="1" data-hl="1" data-name="CTR" data-extra="impresiones|Impresiones|int" style="min-height:400px"></div></div>
   </div>
   ${lid ? `<div class="sc-card">
     <h3 class="sc-h3">Cómo leerlo</h3>
@@ -173,22 +168,22 @@ window.Plantillas = (() => {
   </div>
   <div class="sc-kpis sc-kpis-sm">
     <div class="sc-card sc-kpi"><div class="sc-kpi-l">Episodios</div>${N('programa_sel', 'episodios', {tag: 'div', cls: 'sc-kpi-v'})}</div>
-    <div class="sc-card sc-kpi sp-kpi"><div class="sc-kpi-l">Vistas interesadas</div>${N('programa_sel', 'vistas_interesadas', {tag: 'div', cls: 'sc-kpi-v', lvl: 'nivel_vi_prom'})}<div class="sc-kpi-d">${N('programa_sel', 'vi_prom', {tag: 'span', fmt: 'd1'})} por episodio</div></div>
-    <div class="sc-card sc-kpi sp-kpi"><div class="sc-kpi-l">Horas vistas</div>${N('programa_sel', 'horas', {tag: 'div', cls: 'sc-kpi-v', fmt: 'h', lvl: 'nivel_horas_prom'})}<div class="sc-kpi-d">${N('programa_sel', 'horas_prom', {tag: 'span', fmt: 'd1'})} h por episodio</div></div>
-    <div class="sc-card sc-kpi sp-kpi"><div class="sc-kpi-l">Vista media</div>${N('programa_sel', 'vista_media_seg', {tag: 'div', cls: 'sc-kpi-v', fmt: 'dur', lvl: 'nivel_vista_media_seg'})}<div class="sc-kpi-d">${N('programa_sel', 'pct_reproducido', {tag: 'span', fmt: 'pct'})} de cada emisión</div></div>
-    <div class="sc-card sc-kpi sp-kpi"><div class="sc-kpi-l">Suscriptores netos</div>${N('programa_sel', 'subs_netos', {tag: 'div', cls: 'sc-kpi-v', fmt: 'signed', lvl: 'nivel_subs_100'})}<div class="sc-kpi-d">${N('programa_sel', 'subs_100', {tag: 'span', fmt: 'd2'})} cada 100 vistas int.</div></div>
-    <div class="sc-card sc-kpi sp-kpi"><div class="sc-kpi-l">CTR</div>${N('programa_sel', 'ctr', {tag: 'div', cls: 'sc-kpi-v', fmt: 'pct2', lvl: 'nivel_ctr'})}<div class="sc-kpi-d">sobre ${N('programa_sel', 'impresiones', {tag: 'span'})} impresiones</div></div>
+    <div class="sc-card sc-kpi"><div class="sc-kpi-l">Vistas interesadas</div>${N('programa_sel', 'vistas_interesadas', {tag: 'div', cls: 'sc-kpi-v'})}<div class="sc-kpi-d">${N('programa_sel', 'vi_prom', {tag: 'span', fmt: 'd1'})} por episodio</div></div>
+    <div class="sc-card sc-kpi"><div class="sc-kpi-l">Horas vistas</div>${N('programa_sel', 'horas', {tag: 'div', cls: 'sc-kpi-v', fmt: 'h'})}<div class="sc-kpi-d">${N('programa_sel', 'horas_prom', {tag: 'span', fmt: 'd1'})} h por episodio</div></div>
+    <div class="sc-card sc-kpi"><div class="sc-kpi-l">Vista media</div>${N('programa_sel', 'vista_media_seg', {tag: 'div', cls: 'sc-kpi-v', fmt: 'dur'})}<div class="sc-kpi-d">${N('programa_sel', 'pct_reproducido', {tag: 'span', fmt: 'pct'})} de cada emisión</div></div>
+    <div class="sc-card sc-kpi"><div class="sc-kpi-l">Suscriptores netos</div>${N('programa_sel', 'subs_netos', {tag: 'div', cls: 'sc-kpi-v', fmt: 'signed'})}<div class="sc-kpi-d">${N('programa_sel', 'subs_100', {tag: 'span', fmt: 'd2'})} cada 100 vistas int.</div></div>
+    <div class="sc-card sc-kpi"><div class="sc-kpi-l">CTR</div>${N('programa_sel', 'ctr', {tag: 'div', cls: 'sc-kpi-v', fmt: 'pct2'})}<div class="sc-kpi-d">sobre ${N('programa_sel', 'impresiones', {tag: 'span'})} impresiones</div></div>
     <div class="sc-card sc-kpi"><div class="sc-kpi-l">Participación en vivo</div>${N('programa_sel', 'chat', {tag: 'div', cls: 'sc-kpi-v'})}<div class="sc-kpi-d">mensajes de chat, ${N('programa_sel', 'reacciones', {tag: 'span'})} reacciones y ${N('programa_sel', 'me_gusta', {tag: 'span'})} "Me gusta"</div></div>
   </div>
   <div class="sc-two sc-two-wide">
     <div class="sc-card">
       <h3 class="sc-h3">Vistas interesadas por episodio · <span data-draw="sel-name">—</span></h3>
-      <p class="sc-what">En orden de publicación, con color según el nivel frente a las demás emisiones del programa. La línea punteada es el promedio: los episodios por encima son los que conviene estudiar (invitados, temas, títulos).</p>
+      <p class="sc-what">En orden de publicación. La línea punteada es el promedio: los episodios por encima son los que conviene estudiar (invitados, temas, títulos).</p>
       <div class="sc-chart" data-draw="ep_bars" style="min-height:260px"></div>
     </div>
     <div class="sc-card">
       <h3 class="sc-h3">Por dónde llegó su audiencia</h3>
-      <p class="sc-what">% de vistas interesadas de la playlist del programa según la fuente. Si la playlist incluye episodios de años anteriores, también cuentan acá.</p>
+      <p class="sc-what">% de vistas interesadas de la playlist del programa según la fuente. No cambia con el selector de año: suma todo el período exportado.</p>
       <div class="sc-chart" data-draw="hbar" data-source="fuentes_sel" data-field="pct_vi" data-label="nombre" data-fmt="pct" data-sort="none" data-name="% de vistas interesadas" data-extra="vistas_interesadas|Vistas interesadas|int;vista_media_seg|Vista media|dur;ctr|CTR|pct2" style="min-height:280px"></div>
     </div>
   </div>
@@ -252,9 +247,9 @@ ${metodoGeneral(meta)}
   <details class="sc-details">
     <summary>Cómo se armó este informe</summary>
     <ul class="sc-ul">
-      <li>Fuente: exportaciones CSV de YouTube Studio, del ${esc(fechaLarga(meta.desde))} al ${esc(fechaLarga(meta.hasta))}.</li>
+      <li>Fuente: exportaciones CSV de YouTube Studio, ${esc(exportado(meta))}.</li>
       <li>Base: la tabla del canal completo (${esc(C.archivoCanal)}), filtrada por fecha de publicación en ${meta.anio}. Cada video se asigna a su programa según la playlist en la que figura; los Shorts son los contenidos de hasta ${C.maxDuracionShort} segundos.</li>
-      <li>La evolución semanal y las fuentes de tráfico no se pueden filtrar por año de publicación porque YouTube las exporta ya agregadas.</li>
+      <li>La evolución semanal se filtra por el año en que se miró. Las fuentes de tráfico y el total del canal no se pueden filtrar por año porque YouTube los exporta ya sumados.</li>
       <li>Los contenidos largos que no están en ninguna playlist de programa cuentan en los totales y en los formatos, pero no en el comparativo de programas.</li>
       ${meta.faltan && meta.faltan.length ? `<li>Archivos que no se encontraron al cargar: ${esc(meta.faltan.join('; '))}.</li>` : ''}
     </ul>
@@ -321,7 +316,7 @@ ${leyenda(false)}
   <div class="sc-two">
     <div class="sc-card">
       <h3 class="sc-h3">Índice de CTR con y sin cada rasgo</h3>
-      <p class="sc-what">Barra de color: títulos que tienen el rasgo (verde si suma 5 puntos o más, rojo si resta 5 o más). Barra gris: los que no lo tienen. Entre paréntesis, cuántos títulos lo tienen.</p>
+      <p class="sc-what">Barra de color: títulos que tienen el rasgo (verde si suma 5 puntos o más, rojo si resta 5 o más). Barra gris: los que no lo tienen. Entre paréntesis, cuántos títulos lo tienen. Solo aparecen los rasgos con al menos 2 títulos de cada lado.</p>
       <div class="sc-chart" data-draw="titulos" style="min-height:440px"></div>
     </div>
     <div class="sc-card">
@@ -344,7 +339,7 @@ ${metodoDetallado(meta)}
   <details class="sc-details">
     <summary>Cómo se armó este informe</summary>
     <ul class="sc-ul">
-      <li>Fuente: exportaciones CSV de YouTube Studio del canal completo y de la playlist de cada programa, del ${esc(fechaLarga(meta.desde))} al ${esc(fechaLarga(meta.hasta))}. Solo emisiones publicadas en ${meta.anio}.</li>
+      <li>Fuente: exportaciones CSV de YouTube Studio del canal completo y de la playlist de cada programa, ${esc(exportado(meta))}. Solo emisiones publicadas en ${meta.anio}.</li>
       <li>CTR del programa: ponderado por impresiones. Vista media: ponderada por vistas interesadas, igual que en YouTube Studio.</li>
       <li>Rasgos de los títulos: se analiza el texto antes del primer «|» (el gancho), sin el número de emisión. Cifra: cualquier número en el gancho. Invitado: palabras como «con», «visita», «recibimos», «se sube», «entrevista». Corto: hasta 45 caracteres.</li>
       <li>Primera y segunda mitad: las emisiones de cada programa ordenadas por fecha y partidas en dos mitades iguales.</li>
@@ -455,7 +450,7 @@ ${metodoDetallado(meta)}
     </div>
     <div class="sc-card">
       <h3 class="sc-h3">Por dónde llega su audiencia</h3>
-      <p class="sc-what">% de las vistas interesadas de la playlist según la fuente de tráfico. Si la playlist incluye episodios de años anteriores, también cuentan acá.</p>
+      <p class="sc-what">% de las vistas interesadas de la playlist según la fuente de tráfico. No cambia con el selector de año: suma todo el período exportado.</p>
       <div class="sc-chart" data-draw="hbar" data-source="fuentes_prog" ${dp} data-field="pct_vi" data-label="nombre" data-fmt="pct" data-sort="none" data-name="% de vistas interesadas" data-extra="vistas_interesadas|Vistas interesadas|int;vista_media_seg|Vista media|dur;ctr|CTR|pct2" style="min-height:240px"></div>
       <h3 class="sc-h3 sp-mt">Lo más destacado</h3>
       <ul class="sp-list">

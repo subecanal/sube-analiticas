@@ -10,7 +10,7 @@ window.CONFIG = {
   canal: 'SUBE Canal',
   archivoCanal: '00. completo',       // carpeta con los datos de todo el canal
   maxDuracionShort: 180,              // segundos: hasta esta duración un video cuenta como Short
-  anio: null,                         // null = se toma el año de los datos; o un número, por ejemplo 2026
+  anio: null,                         // año que se muestra al abrir: null = el más reciente; o un número, por ejemplo 2026
   programas: [
     {nombre: 'Streaming Copa', archivo: '02. streaming copa', tipo: 'vivo',
       descripcion: 'El programa del torneo de fútbol amateur Copa del Rey: previas, jugadas y visitas de equipos.'},

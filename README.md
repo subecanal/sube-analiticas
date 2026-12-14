@@ -40,7 +40,15 @@ Todo se configura en `js/config.js`:
 
 - `programas`: nombre visible, comienzo del nombre del archivo (`archivo`), tipo (`vivo` u `otro`) y una descripción. El orden de la lista es el orden de los informes. Para sumar un programa nuevo, agregá una línea con el mismo formato.
 - `maxDuracionShort`: hasta cuántos segundos un video cuenta como Short (180 por defecto).
-- `anio`: `null` toma el año de los datos; poné un número (por ejemplo `2027`) para forzar otro.
+- `anio`: año que se muestra al abrir. `null` es el más reciente; poné un número (por ejemplo `2026`) para fijar otro.
+
+## Ver otros años
+
+El selector de la barra superior lista los años en que hay videos publicados. Para que cada año salga completo, exportá desde YouTube Studio con el período **Desde el principio**.
+
+- YouTube Studio exporta hasta 500 filas por tabla. Si se llega a ese tope, el sitio lo avisa.
+- Las métricas de cada video suman todo el período exportado, así que los años viejos tuvieron más tiempo para juntar vistas.
+- Las fuentes de tráfico y el total del canal no se separan por año.
 
 ## Exportar a PDF
 
@@ -70,7 +78,7 @@ Usa [d3](https://d3js.org) para los gráficos y [JSZip](https://stuk.github.io/j
 
 ## Notas sobre los datos
 
-- Las métricas se calculan sobre los contenidos **publicados en el año** del informe.
-- La evolución semanal y las fuentes de tráfico vienen de YouTube ya agregadas, así que incluyen videos de años anteriores.
+- Las métricas se calculan sobre los contenidos **publicados en el año** elegido.
+- La evolución semanal muestra lo mirado en el año elegido. Las fuentes de tráfico vienen de YouTube ya sumadas para todo el período exportado.
 - Las exportaciones no incluyen los comentarios. Si se agrega la columna «Comentarios agregados», hay que sumarla en `js/procesar.js`.
 - Los textos de cada programa se arman solos a partir de los datos: conviene leerlos junto con los gráficos.
