@@ -1,167 +1,258 @@
-// Carga de archivos y navegación entre informes.
+// Pantallas: carga → confirmación de archivos → informe.
 (() => {
+  const {el} = SC;
   const app = document.getElementById('app');
   const barra = document.getElementById('barra');
   const estado = document.getElementById('estado');
-  const CLAVE = 'informes-youtube-archivos';
-  let archivos = [];  // {ruta, texto}
-  let informes = [];  // uno por tipo de CSV y programa
-  let anual = null;   // datos para el comparativo de programas, si hay con qué armarlo
-  let anio = null;
+  const CLAVE = 'informes-youtube-v3';
+  let leidos = [];   // [{ruta, texto}]
+  let lotes = [];    // ver Lectura.agrupar
+  let modelo = null;
 
   function aviso(texto, tipo) {
     estado.textContent = texto || '';
     estado.className = 'ap-estado' + (tipo ? ' ap-' + tipo : '');
     estado.hidden = !texto;
   }
+  const claveLote = (l) => l.ruta + '|' + l.nombreBase;
 
-  function usar(lista, origen) {
-    archivos = lista;
-    informes = Informes.agrupar(lista);
-    anual = armarAnual(lista);
-    try { localStorage.setItem(CLAVE, JSON.stringify(lista)); } catch (e) { /* el navegador no deja guardar: no pasa nada */ }
-    aviso(`Datos ${origen}: ${lista.length} archivos, ${informes.length} informes.`, 'ok');
-    const inicio = informes.length ? '#/informe/0' : '#/tablas';
-    if (location.hash === inicio) mostrar(); else location.hash = inicio;
-  }
-
-  // El comparativo necesita la tabla de todo el canal y la de al menos un programa
-  function armarAnual(lista) {
+  // ---------------------------------------------------------------- Guardado en el navegador
+  function guardar() {
     try {
-      const mapa = Procesar.clasificar(lista);
-      const tiene = (base) => mapa.has(Procesar.norm(`${base} - contenido - Datos de la tabla.csv`));
-      const C = window.CONFIG;
-      if (!tiene(C.archivoCanal) || !C.programas.some((p) => tiene(p.archivo))) return null;
-      const d = Procesar.procesar(mapa);
-      anio = d.meta.anios.includes(Number(C.anio)) ? Number(C.anio) : d.meta.anios[0];
-      return d;
-    } catch (e) { console.warn(e); return null; }
+      const decisiones = Object.fromEntries(lotes.map((l) => [claveLote(l), {ambito: l.ambito, usar: l.usar, periodo: l.periodo}]));
+      localStorage.setItem(CLAVE, JSON.stringify({leidos, decisiones}));
+      return true;
+    } catch (e) { return false; }
+  }
+  function recuperar() {
+    try {
+      const g = JSON.parse(localStorage.getItem(CLAVE) || 'null');
+      if (!g || !g.leidos || !g.leidos.length) return false;
+      cargar(g.leidos);
+      for (const l of lotes) {
+        const d = g.decisiones && g.decisiones[claveLote(l)];
+        if (d) { l.ambito = d.ambito; l.usar = d.usar; if (d.periodo) l.periodo = d.periodo; }
+      }
+      return true;
+    } catch (e) { return false; }
   }
 
-  async function cargarArchivos(lista) {
+  function cargar(lista) {
+    leidos = lista;
+    const r = Lectura.agrupar(lista);
+    lotes = r.lotes;
+    modelo = null;
+    if (r.ignorados.length) aviso('No reconocí estos archivos y los dejé afuera: ' + r.ignorados.join(', '), 'warn');
+  }
+
+  async function subir(archivos, sumar) {
     try {
       aviso('Leyendo archivos…');
-      const leidos = (await Procesar.leerArchivos(lista)).extras;
-      if (!leidos.length) throw new Error('No se encontraron archivos CSV en lo que elegiste.');
-      usar(leidos, 'cargados');
+      const nuevos = await Lectura.leerArchivos(archivos);
+      if (!nuevos.length) throw new Error('No encontré archivos CSV en lo que elegiste.');
+      const previos = sumar ? lotes.map((l) => ({clave: claveLote(l), ambito: l.ambito, usar: l.usar, periodo: l.periodo})) : [];
+      cargar(sumar ? [...leidos, ...nuevos.filter((n) => !leidos.some((x) => x.ruta === n.ruta))] : nuevos);
+      for (const p of previos) { const l = lotes.find((x) => claveLote(x) === p.clave); if (l) Object.assign(l, {ambito: p.ambito, usar: p.usar, periodo: p.periodo}); }
+      aviso('');
+      location.hash = '#/confirmar';
+      if (location.hash === '#/confirmar') mostrar();
     } catch (e) {
       console.error(e);
-      aviso('No se pudieron procesar los archivos: ' + e.message, 'bad');
+      aviso('No se pudieron leer los archivos: ' + e.message, 'bad');
     }
   }
 
-  const enAnual = (ruta) => /^(general|detallado|programa\/\d+)$/.test(ruta);
-
-  function armarBarra(ruta) {
-    barra.replaceChildren();
-    barra.hidden = !archivos.length;
-    const links = informes.map((g, i) => ['#/informe/' + i, g.titulo]);
-    if (anual) links.push(['#/general', 'Comparativo de programas']);
-    if (anual && enAnual(ruta)) links.push(['#/detallado', 'Por programa'], ...Plantillas.vivos().map((p, i) => ['#/programa/' + (i + 1), p.nombre]));
-    links.push(['#/tablas', 'Tablas cargadas']);
-    const nav = document.createElement('nav');
-    nav.className = 'ap-nav';
-    for (const [href, txt] of links) {
-      const a = document.createElement('a');
-      a.href = href; a.textContent = txt;
-      a.classList.toggle('activo', href === location.hash);
-      nav.append(a);
-    }
-    const acciones = document.createElement('div');
-    acciones.className = 'ap-acciones';
-    if (anual && enAnual(ruta)) {
-      const sel = document.createElement('select');
-      sel.className = 'dash-select';
-      sel.setAttribute('aria-label', 'Año de publicación');
-      for (const n of anual.meta.anios) sel.add(new Option('Publicado en ' + n, n));
-      sel.value = anio;
-      sel.addEventListener('change', () => { anio = Number(sel.value); mostrar(); });
-      acciones.append(sel);
-    }
-    const imprimir = document.createElement('button');
-    imprimir.type = 'button'; imprimir.textContent = 'Imprimir / PDF';
-    imprimir.addEventListener('click', () => window.print());
-    const nuevo = document.createElement('a');
-    nuevo.href = '#/cargar'; nuevo.textContent = 'Cargar otros CSV'; nuevo.className = 'ap-btn';
-    acciones.append(imprimir, nuevo);
-    barra.append(nav, acciones);
-  }
-
+  // ---------------------------------------------------------------- Carga
   function pantallaCarga() {
-    app.innerHTML = `
-<div class="sc ap-carga">
-  <header class="sc-head">
-    <p class="sc-kicker">${Plantillas.esc(window.CONFIG.canal)} · YouTube</p>
-    <h1 class="sc-h1">Informes de YouTube</h1>
-    <p class="sc-lede">Subí lo que descargaste de YouTube Studio. Se arma un informe por cada tipo de dato (contenido, fuentes de tráfico) y por programa, con el período que traigan los archivos. Todo se procesa en tu navegador.</p>
-  </header>
-  <label class="ap-drop" id="drop">
-    <input type="file" id="archivos" multiple accept=".csv,.zip">
-    <b>Elegí el ZIP o los CSV</b>
-    <span>o arrastralos acá, todos juntos</span>
-  </label>
-  <div class="sc-card">
-    <h2 class="sc-h3">Cómo nombrar los archivos</h2>
-    <p class="sc-what">El nombre del archivo o del ZIP tiene que decir el programa (o "completo" para todo el canal). Por ejemplo: <code>02. streaming copa - fuente de trafico - Datos de la tabla.csv</code>. Los "Totales.csv" conviene que digan además "contenido" o "fuente de trafico". Cada carga reemplaza la anterior.</p>
-  </div>
-</div>`;
-    const input = app.querySelector('#archivos');
-    input.addEventListener('change', () => cargarArchivos([...input.files]));
-    const drop = app.querySelector('#drop');
+    const C = window.CONFIG;
+    const raiz = el('div', 'sc ap-carga');
+    const head = el('header', 'sc-head');
+    head.append(el('p', 'sc-kicker', C.canal + ' · YouTube'), el('h1', 'sc-h1', 'Informes de YouTube'),
+      el('p', 'sc-lede', 'Subí lo que descargaste de YouTube Studio: uno o varios ZIP, o los CSV sueltos, de cualquier programa y período. La herramienta reconoce cada tabla, te pide confirmar de qué programa es y arma el informe con lo que haya. Todo se procesa en tu navegador.'));
+    raiz.append(head);
+    const drop = el('label', 'ap-drop');
+    const input = el('input');
+    input.type = 'file'; input.multiple = true; input.accept = '.csv,.zip'; input.id = 'archivos';
+    drop.append(input, el('b', '', 'Elegí los ZIP o CSV'), el('span', '', 'o arrastralos acá, todos juntos'));
+    raiz.append(drop);
+    input.addEventListener('change', () => subir([...input.files], false));
     drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('sobre'); });
     drop.addEventListener('dragleave', () => drop.classList.remove('sobre'));
-    drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('sobre'); cargarArchivos([...e.dataTransfer.files]); });
+    drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('sobre'); subir([...e.dataTransfer.files], false); });
+    const ayuda = el('div', 'sc-card');
+    ayuda.append(el('h2', 'sc-h3', 'Qué se puede subir'));
+    const ul = el('ul', 'sc-ul');
+    for (const t of [
+      'Cualquier exportación de YouTube Studio (modo avanzado → Exportar → CSV): Contenido, Fuente de tráfico, Tipo de contenido, Ubicación geográfica, Edad, Género, Tipo de dispositivo y otras.',
+      'De todo el canal o filtrada por una playlist (un programa). El nombre del ZIP dice de cuál es, y lo confirmás en el paso siguiente.',
+      'Para ver chat, reacciones y comentarios de un programa, subí también el Contenido de todo el canal de las mismas fechas: YouTube no los exporta cuando se filtra por playlist.',
+      'Para comparar con un período anterior, subí la misma exportación de las dos fechas.',
+    ]) ul.append(el('li', '', t));
+    ayuda.append(ul);
+    raiz.append(ayuda);
+    if (lotes.length) {
+      const volver = el('a', 'ap-btn', 'Volver a los archivos ya cargados');
+      volver.href = '#/confirmar';
+      raiz.append(volver);
+    }
+    app.replaceChildren(raiz);
   }
 
-  function comparativo(ruta) {
-    dash.setData(Procesar.delAnio(anual, anio));
-    const meta = Procesar.delAnio(anual, anio).meta;
-    const vivos = Plantillas.vivos();
-    if (!vivos.some((p) => p.nombre === dash.params().programa)) dash.params().programa = vivos[0] ? vivos[0].nombre : '';
-    const m = /^programa\/(\d+)$/.exec(ruta);
-    app.innerHTML = m ? Plantillas.programa(meta, +m[1]) : ruta === 'detallado' ? Plantillas.detallado(meta) : Plantillas.general(meta);
-    for (const i of [0, 1, 2]) app.querySelectorAll('.sc-sw-' + i).forEach((e) => { e.style.background = dash.colors[i]; });
-    app.querySelectorAll('#prog-select').forEach((sel) => {
-      sel.value = dash.params().programa;
-      sel.addEventListener('change', () => dash.setParams({programa: sel.value}));
+  // ---------------------------------------------------------------- Confirmación
+  function opcionesAmbito(l) {
+    const C = window.CONFIG;
+    const ops = [['', '— Elegí el programa —'], [Lectura.CANAL, 'Todo el canal'], ...C.programas.map((p) => [p.nombre, p.nombre])];
+    const extras = new Set(lotes.map((x) => x.ambito).filter((a) => a && a.startsWith('otra:')));
+    if (l.sugerido.ambito && l.sugerido.ambito.startsWith('otra:')) extras.add(l.sugerido.ambito);
+    for (const a of extras) ops.push([a, 'Otra playlist: ' + a.slice(5)]);
+    return ops;
+  }
+  function pantallaConfirmar() {
+    const raiz = el('div', 'sc');
+    const head = el('header', 'sc-head');
+    head.append(el('p', 'sc-kicker', window.CONFIG.canal + ' · YouTube'), el('h1', 'sc-h1', 'Revisá lo que subiste'),
+      el('p', 'sc-lede', 'Cada fila es una exportación de YouTube Studio. Confirmá de qué programa es cada una (viene sugerido por el nombre del archivo), revisá las fechas y destildá lo que no quieras usar.'));
+    raiz.append(head);
+
+    const barraAcc = el('div', 'ap-acciones-conf');
+    const selTodos = el('select', 'dash-select');
+    for (const [v, t] of opcionesAmbito({sugerido: {}})) selTodos.add(new Option(v ? t : 'Programa para todos…', v));
+    const btnTodos = el('button', 'ap-btn', 'Aplicar a todos');
+    btnTodos.type = 'button';
+    btnTodos.addEventListener('click', () => { if (!selTodos.value) return; lotes.forEach((l) => { if (l.usar) l.ambito = selTodos.value; }); pantallaConfirmar(); });
+    const sumar = el('label', 'ap-btn');
+    const inSumar = el('input');
+    inSumar.type = 'file'; inSumar.multiple = true; inSumar.accept = '.csv,.zip'; inSumar.hidden = true;
+    inSumar.addEventListener('change', () => subir([...inSumar.files], true));
+    sumar.append(inSumar, document.createTextNode('Sumar más archivos'));
+    barraAcc.append(selTodos, btnTodos, sumar);
+    raiz.append(barraAcc);
+
+    const t = el('table', 'sc-table ap-conf');
+    const cab = t.createTHead().insertRow();
+    for (const h of ['Usar', 'Exportación', 'Tipo de tabla', 'Desde', 'Hasta', 'Programa']) cab.append(el('th', '', h));
+    const cuerpo = t.createTBody();
+    for (const l of lotes) {
+      const tr = cuerpo.insertRow();
+      tr.className = l.usar ? '' : 'ap-apagado';
+      const chk = el('input'); chk.type = 'checkbox'; chk.checked = l.usar;
+      chk.addEventListener('change', () => { l.usar = chk.checked; tr.className = l.usar ? '' : 'ap-apagado'; validar(); });
+      const tdU = el('td'); tdU.append(chk);
+      const tdA = el('td', 'sc-wrap');
+      tdA.append(el('div', 'sc-strong', l.ruta.split('/').pop()), el('div', 'sc-muted', l.archivos.map((a) => `${a.nombre} (${a.filas.length} filas)`).join(' · ')));
+      if (l.truncado) tdA.append(el('div', 'ap-warn-txt', 'YouTube cortó la tabla en 500 filas.'));
+      const tdT = el('td', '', l.etiqueta);
+      const fechas = ['desde', 'hasta'].map((k) => {
+        const td = el('td');
+        const inp = el('input', 'ap-fecha'); inp.type = 'date';
+        inp.value = l.periodo ? l.periodo[k] : '';
+        inp.addEventListener('change', () => { if (inp.value) { l.periodo = {...(l.periodo || {desde: inp.value, hasta: inp.value}), [k]: inp.value, origen: 'manual'}; } validar(); });
+        td.append(inp);
+        return td;
+      });
+      const tdP = el('td');
+      const sel = el('select', 'dash-select');
+      for (const [v, txt] of opcionesAmbito(l)) sel.add(new Option(txt, v));
+      sel.value = l.ambito || '';
+      sel.addEventListener('change', () => { l.ambito = sel.value; validar(); });
+      tdP.append(sel);
+      if (l.sugerido.ambito && l.ambito === l.sugerido.ambito) tdP.append(el('div', 'sc-muted ap-sug', 'Sugerido por el nombre del archivo'));
+      tr.append(tdU, tdA, tdT, ...fechas, tdP);
+    }
+    const marco = el('div', 'sc-table-wrap sc-card');
+    marco.append(t);
+    raiz.append(marco);
+
+    const pie = el('div', 'ap-pie');
+    const msg = el('p', 'sc-note');
+    const ir = el('button', 'ap-btn ap-primario', 'Armar el informe');
+    ir.type = 'button';
+    ir.addEventListener('click', () => {
+      modelo = Modelo.construir(lotes);
+      if (!guardar()) aviso('El navegador no tiene lugar para recordar estos archivos: la próxima vez vas a tener que volver a subirlos.', 'warn');
+      location.hash = '#/informe/' + (modelo.ambitos[0] ? modelo.ambitos[0].slug : 'canal');
     });
-    dash.redraw(app);
+    pie.append(msg, ir);
+    raiz.append(pie);
+    function validar() {
+      const usados = lotes.filter((l) => l.usar);
+      const sinProg = usados.filter((l) => !l.ambito).length;
+      const sinFecha = usados.filter((l) => !l.periodo || !l.periodo.desde || !l.periodo.hasta).length;
+      ir.disabled = !usados.length || sinProg > 0;
+      msg.textContent = !usados.length ? 'Marcá al menos una exportación.' : sinProg ? `Falta elegir el programa en ${sinProg} ${sinProg === 1 ? 'fila' : 'filas'}.`
+        : sinFecha ? `${sinFecha} sin fechas: se van a mostrar, pero no se pueden comparar con otros períodos.` : `${usados.length} exportaciones listas.`;
+    }
+    validar();
+    app.replaceChildren(raiz);
   }
 
+  // ---------------------------------------------------------------- Barra de navegación
+  function armarBarra(ruta) {
+    barra.replaceChildren();
+    barra.hidden = !lotes.length;
+    if (!lotes.length) return;
+    const nav = el('nav', 'ap-nav');
+    const links = [];
+    if (modelo) {
+      for (const a of modelo.ambitos) links.push(['#/informe/' + a.slug, a.nombre]);
+      if (Informe.datosComparativo(modelo)) links.push(['#/informe/comparativo', 'Comparativo de programas']);
+      if (modelo.ambitos.length > 1) links.push(['#/informe/todo', 'Todo junto']);
+    }
+    links.push(['#/confirmar', 'Revisar archivos'], ['#/tablas', 'Tablas']);
+    for (const [href, txt] of links) {
+      const a = el('a', href === location.hash ? 'activo' : '', txt);
+      a.href = href;
+      nav.append(a);
+    }
+    const acc = el('div', 'ap-acciones');
+    const imp = el('button', '', 'Imprimir / PDF');
+    imp.type = 'button';
+    imp.addEventListener('click', () => window.print());
+    const nuevo = el('a', 'ap-btn', 'Cargar otros archivos');
+    nuevo.href = '#/cargar';
+    acc.append(imp, nuevo);
+    barra.append(nav, acc);
+  }
+
+  // ---------------------------------------------------------------- Rutas
   function mostrar() {
     const ruta = location.hash.replace(/^#\/?/, '');
-    if (!archivos.length || ruta === 'cargar') { armarBarra(ruta); pantallaCarga(); return; }
-    const m = /^informe\/(\d+)$/.exec(ruta);
-    let titulo = 'Tablas cargadas';
-    if (anual && enAnual(ruta)) { comparativo(ruta); titulo = 'Comparativo de programas'; }
-    else if (m && informes[+m[1]]) { Informes.mostrar(app, informes[+m[1]]); titulo = informes[+m[1]].titulo; }
-    else Tablas.mostrar(app, archivos);
-    armarBarra(ruta);
-    document.title = `${titulo} · ${window.CONFIG.canal}`;
+    const m = /^informe\/(.+)$/.exec(ruta);
+    if (!lotes.length || ruta === 'cargar') pantallaCarga();
+    else if (ruta === 'confirmar') pantallaConfirmar();
+    else if (ruta === 'tablas') Tablas.mostrar(app, leidos);
+    else if (m) {
+      if (!modelo) modelo = Modelo.construir(lotes);
+      if (!modelo.ambitos.length) { location.hash = '#/confirmar'; return; }
+      Informe.mostrar(app, modelo, decodeURIComponent(m[1]));
+      document.title = (document.querySelector('#app h1') || {}).textContent + ' · ' + window.CONFIG.canal;
+    } else { location.hash = modelo || lotes.some((l) => l.ambito) ? '#/informe/canal' : '#/confirmar'; return; }
+    armarBarra(location.hash);
     window.scrollTo(0, 0);
   }
-
   window.addEventListener('hashchange', mostrar);
-  window.addEventListener('resize', (() => {
-    let w = window.innerWidth, t;
-    return () => {
-      if (window.innerWidth === w) return;
-      w = window.innerWidth;
-      clearTimeout(t);
-      t = setTimeout(() => { if (!enAnual(location.hash.slice(2))) mostrar(); }, 200);
-    };
-  })());
+  let ancho = window.innerWidth, t = null;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === ancho || !/^#\/informe\//.test(location.hash)) return;
+    ancho = window.innerWidth;
+    clearTimeout(t);
+    t = setTimeout(() => { const y = window.scrollY; Informe.mostrar(app, modelo, decodeURIComponent(location.hash.replace(/^#\/informe\//, ''))); window.scrollTo(0, y); }, 200);
+  });
+  // Al imprimir: abrir los desplegables
+  window.addEventListener('beforeprint', () => document.querySelectorAll('.sc-details').forEach((d) => { d.dataset.cerrado = d.open ? '' : '1'; d.open = true; }));
+  window.addEventListener('afterprint', () => document.querySelectorAll('.sc-details').forEach((d) => { if (d.dataset.cerrado) d.open = false; }));
 
-  // Arranque: primero la carpeta datos/ del sitio; si no hay, lo último que se cargó en este navegador.
+  // Arranque: carpeta datos/ del sitio; si no hay, lo último que se usó en este navegador
   (async () => {
-    try {
-      const mapa = await Procesar.leerCarpeta();
-      if (mapa.size) { usar([...mapa].map(([ruta, texto]) => ({ruta, texto})), 'de la carpeta datos/'); return; }
-    } catch (e) { console.warn(e); }
-    try {
-      const guardado = JSON.parse(localStorage.getItem(CLAVE) || 'null');
-      if (guardado && guardado.length) { usar(guardado, 'cargados antes en este navegador'); return; }
-    } catch (e) { /* nada guardado */ }
+    const carpeta = await Lectura.leerCarpeta();
+    if (carpeta.length) {
+      cargar(carpeta);
+      aviso('Datos de la carpeta datos/ del sitio. Confirmá los programas para armar el informe.', 'ok');
+      location.hash = '#/confirmar';
+      mostrar();
+      return;
+    }
+    if (recuperar()) aviso('Se cargaron los archivos de la última vez en este navegador.', 'ok');
     mostrar();
   })();
 })();

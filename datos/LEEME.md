@@ -1,14 +1,11 @@
-# Carpeta de datos (opcional)
+# Carpeta datos (opcional)
 
-Si ponés acá los CSV exportados de YouTube Studio, con su nombre original, el sitio los carga solo al abrirse.
+Dejala vacía si cargás los archivos desde el navegador (es lo recomendado: así no se publican).
 
-Por ejemplo:
+Si querés que el sitio abra siempre con ciertos datos, poné acá los ZIP de YouTube Studio
+y creá un archivo `lista.txt` con un nombre por línea, por ejemplo:
 
-- `00. completo - contenido - Datos de la tabla.csv`
-- `00. completo - contenido - Totales.csv`
-- `00. completo - fuente de trafico - Datos de la tabla.csv`
-- `02. streaming copa - contenido - Datos de la tabla.csv`
-- `02. streaming copa - fuente de trafico - Datos de la tabla.csv`
-- … y lo mismo para cada programa de `js/config.js`.
+    Contenido_2026-11-15_2026-12-13_SUBE_Canal.zip
+    Contenido_2026-11-15_2026-12-13_El_Amplificador.zip
 
-Si el repositorio es público, cualquiera puede descargar estos archivos. Si preferís que no, dejá esta carpeta vacía y cargá los CSV desde el sitio con el botón «Cargar otros CSV».
+Ojo: en un repositorio público, todo lo que esté en esta carpeta se puede descargar.

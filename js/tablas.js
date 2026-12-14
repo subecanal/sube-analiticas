@@ -17,7 +17,7 @@ window.Tablas = (() => {
 
   function analizar(texto) {
     const sep = separador(texto);
-    const filas = Procesar.parseCSV(texto, sep) || [];
+    const filas = Lectura.parseCSV(texto, sep) || [];
     const columnas = Object.keys(filas[0] || {});
     const total = (f) => String(f[columnas[0]]).trim() === 'Total';
     const datos = filas.filter((f) => !total(f));
@@ -49,7 +49,7 @@ window.Tablas = (() => {
     const g = svg.selectAll('g').data(filas).join('g').attr('transform', (r, i) => `translate(0,${i * rowH})`);
     const largo = Math.floor(w / 7);
     g.append('text').attr('class', 'sc-bar-label').attr('y', 12).text((r) => (r.nombre.length > largo ? r.nombre.slice(0, largo) + '…' : r.nombre));
-    g.append('rect').attr('y', 17).attr('height', 14).attr('rx', 2).attr('width', (r) => Math.max(1, x(Math.max(0, r.valor)))).style('fill', dash.colors[0]);
+    g.append('rect').attr('y', 17).attr('height', 14).attr('rx', 2).attr('width', (r) => Math.max(1, x(Math.max(0, r.valor)))).style('fill', 'var(--chart-1)');
     g.append('text').attr('class', 'sc-bar-val').attr('x', (r) => x(Math.max(0, r.valor)) + 6).attr('y', 28).text((r) => fmt(r.valor));
     caja.replaceChildren(svg.node());
   }
@@ -62,7 +62,7 @@ window.Tablas = (() => {
     svg.append('g').attr('class', 'sc-axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(fmt));
     svg.append('g').attr('class', 'sc-axis').attr('transform', `translate(0,${h - m.b})`)
       .call(d3.axisBottom(x).ticks(d3.utcDay.count(...x.domain()) < 12 ? d3.utcDay.every(1) : w < 520 ? 4 : 8).tickFormat((d) => d.getUTCDate() + '/' + (d.getUTCMonth() + 1) + '/' + String(d.getUTCFullYear()).slice(2)));
-    svg.append('path').datum(puntos).attr('fill', 'none').style('stroke', dash.colors[0]).attr('stroke-width', 2)
+    svg.append('path').datum(puntos).attr('fill', 'none').style('stroke', 'var(--chart-1)').attr('stroke-width', 2)
       .attr('d', d3.line().x((p) => x(p.d)).y((p) => y(p.valor)));
     caja.replaceChildren(svg.node());
   }

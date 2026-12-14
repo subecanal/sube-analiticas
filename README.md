@@ -1,88 +1,79 @@
 # Informes de YouTube · SUBE Canal
 
-Se suben los CSV (o ZIP) de YouTube Studio y se arma **un informe por cada tipo de dato y programa**, con el período que traigan los archivos (un día, una semana, un año). El nombre del archivo tiene que decir el programa o "completo". El comparativo anual de programas aparece solo si se cargan la tabla del canal y la de al menos un programa.
+Una página web que lee las exportaciones de YouTube Studio y arma un informe con lo que encuentre.
+No depende de nombres de archivo fijos: subís lo que tengas (de todo el canal o de un programa, de cualquier período) y el informe se adapta.
 
-Sitio web estático que arma los informes de YouTube a partir de las exportaciones CSV de YouTube Studio:
+## Cómo se usa
 
-- **Informe general**: foto del año, evolución, Shorts vs. largos, fuentes de tráfico, comparativo de programas y lo más visto.
-- **Informe por programa**: comunidad (chat, reacciones, me gusta, recordatorios), análisis de títulos y un capítulo por programa.
-- **Una página por programa**, en el orden de `js/config.js`.
+1. En YouTube Studio → Estadísticas → **Modo avanzado**, elegí las fechas y, si querés un programa, filtrá por su playlist.
+2. Elegí la pestaña (Contenido, Fuente de tráfico, etc.) y tocá **Exportar → Valores separados por comas (.csv)**. Se descarga un ZIP.
+3. Abrí la página y subí los ZIP (o los CSV sueltos), todos juntos.
+4. En **Revisá lo que subiste**, confirmá de qué programa es cada exportación. Viene sugerido por el nombre del ZIP (`..._SUBE_Canal.zip` → todo el canal, `..._El_Amplificador.zip` → El Amplificador). Si no lo reconoce, lo elegís a mano.
+5. **Armar el informe**. Arriba aparece un menú con una página por programa, el comparativo de programas (si hay datos) y «Todo junto» para imprimir.
 
-Los colores verde, amarillo y rojo marcan valores altos, medios y bajos. Todo se calcula en el navegador: no hace falta servidor ni base de datos.
+El navegador recuerda lo último que cargaste. Para empezar de cero, usá **Cargar otros archivos**.
 
-## Publicarlo en GitHub Pages
+## Qué aparece según lo que subas
 
-1. Creá un repositorio nuevo en GitHub (por ejemplo `informes-youtube`).
-2. Subí todo el contenido de esta carpeta a la raíz del repositorio. Desde la web: **Add file → Upload files**, arrastrá los archivos y carpetas, y **Commit changes**.
-3. En el repositorio, entrá a **Settings → Pages**. En **Build and deployment**, elegí **Deploy from a branch**, rama `main` y carpeta `/ (root)`. Guardá.
-4. En uno o dos minutos el sitio queda en `https://TU-USUARIO.github.io/informes-youtube/`.
+| Si subís… | Aparece |
+|---|---|
+| Cualquier exportación | Resumen con los totales y evolución día a día |
+| **Contenido** | Ranking de videos o emisiones con colores, análisis de títulos y CTR, y el día a día de los 5 más vistos |
+| **Contenido de todo el canal** + **Contenido de una playlist**, mismas fechas | La comunidad del programa: chat, reacciones, comentarios y recordatorios. YouTube no exporta esas columnas cuando se filtra por playlist, así que se cruzan desde el canal |
+| **Contenido de 2 o más programas**, mismas fechas | Comparativo de programas: por emisión, tasas, comunidad y rasgos de los títulos |
+| **Fuente de tráfico** | Por dónde llega la audiencia, con una explicación de cada vía |
+| **Tipo de contenido** | Vivos, Shorts y videos según la clasificación de YouTube |
+| **Ubicación geográfica, Edad, Género, Tipo de dispositivo** | Quién mira |
+| **La misma exportación de un período anterior** | Subas y bajas: ▲▼ en los totales, la línea del período anterior y la variación por fuente |
+| Otra tabla de YouTube | Un gráfico simple con sus valores principales |
 
-> En el plan gratuito de GitHub, Pages solo funciona con repositorios **públicos**. Ver más abajo qué implica para los datos.
+Al final de cada página hay una lista de **qué sumar para ver más**.
 
-## Cargar los datos
+### Colores
 
-Exportá desde YouTube Studio las mismas tablas de siempre, con su nombre original:
+Verde, amarillo y rojo comparan contra el resto:
+- En un programa: las emisiones se dividen en tercios (superior, medio e inferior).
+- En el comparativo: los 2 mejores y los 2 últimos entre los programas en vivo. Umbrales, Especiales y Resúmenes van en gris.
 
-- `00. completo - contenido - Datos de la tabla.csv`
-- `00. completo - contenido - Totales.csv`
-- `00. completo - fuente de trafico - Datos de la tabla.csv`
-- Para cada programa: `NN. nombre - contenido - Datos de la tabla.csv` y `NN. nombre - fuente de trafico - Datos de la tabla.csv`
+## Subirlo a GitHub Pages
 
-Hay dos formas de cargarlas:
+1. Creá un repositorio y subí **el contenido** de esta carpeta: `index.html`, `css/`, `js/`, `datos/`, `.nojekyll`.
+   `index.html` tiene que quedar en la raíz del repositorio, no dentro de otra carpeta.
+2. En el repositorio: **Settings → Pages → Source: Deploy from a branch → main / (root)**.
+3. En un par de minutos queda en `https://<tu-usuario>.github.io/<repositorio>/`.
+4. Después de actualizar archivos, si el navegador sigue mostrando la versión vieja: **Ctrl + Shift + R**.
 
-**A. Desde el sitio (privado).** Abrí el sitio, tocá **Cargar otros CSV** y elegí el ZIP o los CSV sueltos. Los informes se arman al instante. Los datos quedan solo en ese navegador (se recuerdan para la próxima vez) y no se suben a ningún lado. Otra persona que abra el sitio no los ve.
+### Privacidad
 
-**B. Desde el repositorio (compartido).** Subí los CSV a la carpeta `datos/` del repositorio, reemplazando los anteriores. Al abrir el sitio, se cargan solos para todos. Ojo: si el repositorio es público, **cualquiera puede descargar esos CSV**. Usá esta opción solo si eso no es un problema.
+Lo que subís desde el navegador **no se sube a ningún lado**: se procesa en tu computadora.
+Solo si ponés archivos en la carpeta `datos/` quedan publicados, y en un repositorio público cualquiera los puede descargar.
 
-Cuando hay CSV en `datos/`, tienen prioridad sobre lo cargado en el navegador.
+### Opcional: que el sitio cargue solo sus datos
 
-## Cambiar programas o ajustes
+Si querés que la página abra siempre con ciertos archivos (por ejemplo, para compartirla con el equipo):
 
-Todo se configura en `js/config.js`:
+1. Subí los ZIP a `datos/`.
+2. Creá `datos/lista.txt` con un nombre de archivo por línea.
+   Igual vas a tener que confirmar los programas al abrir.
 
-- `programas`: nombre visible, comienzo del nombre del archivo (`archivo`), tipo (`vivo` u `otro`) y una descripción. El orden de la lista es el orden de los informes. Para sumar un programa nuevo, agregá una línea con el mismo formato.
-- `maxDuracionShort`: hasta cuántos segundos un video cuenta como Short (180 por defecto).
-- `anio`: año que se muestra al abrir. `null` es el más reciente; poné un número (por ejemplo `2026`) para fijar otro.
+## Ajustes (`js/config.js`)
 
-## Ver otros años
+- `programas`: nombre, alias (cómo aparece en el nombre del ZIP o de la playlist), `tipo: 'vivo'` u `'otro'` (los «otro» no se colorean en el comparativo) y una descripción corta.
+  Para sumar un programa nuevo, agregás una línea.
+- `maxDuracionShort`: hasta cuántos segundos un video cuenta como Short (180).
 
-El selector de la barra superior lista los años en que hay videos publicados. Para que cada año salga completo, exportá desde YouTube Studio con el período **Desde el principio**.
-
-- YouTube Studio exporta hasta 500 filas por tabla. Si se llega a ese tope, el sitio lo avisa.
-- Las métricas de cada video suman todo el período exportado, así que los años viejos tuvieron más tiempo para juntar vistas.
-- Las fuentes de tráfico y el total del canal no se separan por año.
-
-## Exportar a PDF
-
-Botón **Imprimir / PDF** en la barra superior, y en la ventana de impresión **Guardar como PDF**. En el informe por programa, cada programa empieza en una hoja nueva.
-
-## Probarlo en la computadora
-
-Abrir `index.html` con doble clic funciona para cargar CSV desde el sitio. Para probar la carga automática desde `datos/` hace falta un servidor local, por ejemplo: `python3 -m http.server` en esta carpeta y abrir `http://localhost:8000`.
-
-## Estructura
+## Archivos
 
 ```
-index.html          página principal
-css/informes.css    estilos y colores de los informes (modo claro y oscuro)
-css/sitio.css       barra de navegación y pantalla de carga
-js/config.js        programas y ajustes
-js/procesar.js      lectura de los CSV y armado de las tablas
-js/motor.js         motor de datos y utilidades de formato
-js/calculos.js      métricas: totales, promedios, niveles, rasgos de títulos
-js/graficos.js      gráficos y tablas (d3)
-js/plantillas.js    textos y estructura de cada informe
-js/tablas.js        vista de cualquier CSV cargado
-js/informes.js      informe de contenido y de fuentes de tráfico
-js/app.js           carga de archivos y navegación
-datos/              (opcional) CSV para carga automática
+index.html
+css/informes.css    estilos del informe
+css/sitio.css       estilos de las pantallas (carga, confirmación, menú)
+js/config.js        canal y programas
+js/utilidades.js    formatos de números y fechas, colores por nivel
+js/lectura.js       lee ZIP y CSV, reconoce cada tabla y su período
+js/modelo.js        agrupa por programa y período, cruza la comunidad
+js/graficos.js      gráficos (d3)
+js/informe.js       las secciones del informe
+js/tablas.js        vista de las tablas tal cual vienen
+js/app.js           pantallas y navegación
 ```
-
-Usa [d3](https://d3js.org) para los gráficos y [JSZip](https://stuk.github.io/jszip/) para leer ZIP, cargados desde jsDelivr.
-
-## Notas sobre los datos
-
-- Las métricas se calculan sobre los contenidos **publicados en el año** elegido.
-- La evolución semanal muestra lo mirado en el año elegido. Las fuentes de tráfico vienen de YouTube ya sumadas para todo el período exportado.
-- Las exportaciones no incluyen los comentarios. Si se agrega la columna «Comentarios agregados», hay que sumarla en `js/procesar.js`.
-- Los textos de cada programa se arman solos a partir de los datos: conviene leerlos junto con los gráficos.
